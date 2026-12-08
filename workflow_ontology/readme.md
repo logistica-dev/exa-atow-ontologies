@@ -189,7 +189,6 @@ Links to domain ontologies (e.g. EMMO, OSMO, EDAM) are provided through open pro
 
 Conceptual structure of the Exa-AToW Workflow Ontology illustrating alignments with **PROV-O** and **WF4EVER**.
 
-![Exa-AToW Workflow Ontology Alignment](exaatow_workflow_ontology.svg)
 
 [![Exa-AToW Workflow Ontology Alignement](exaatow_workflow_ontology.svg)](https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/main/workflow_ontology/exaatow_workflow_ontology.svg)
 
