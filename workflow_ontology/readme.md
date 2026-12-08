@@ -191,6 +191,11 @@ Conceptual structure of the Exa-AToW Workflow Ontology illustrating alignments w
 
 ![Exa-AToW Workflow Ontology Alignment](exaatow_workflow_ontology.svg)
 
+[![Exa-AToW Workflow Ontology Alignement](exaatow_workflow_ontology.svg)](https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/main/workflow_ontology/exaatow_workflow_ontology.svg)
+
+🔍 **[Open the diagram full size](https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/main/workflow_ontology/exaatow_workflow_ontology.svg)** (SVG: zoom with Ctrl/Cmd + without losing quality)
+
+
 ---
 
 ## Ontology Structure
