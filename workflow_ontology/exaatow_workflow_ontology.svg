@@ -1,0 +1,344 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2690" height="1380" viewBox="0 0 2690 1380">
+<defs>
+ <marker id="a-rel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3F3F3F"/></marker>
+ <marker id="a-br" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#C0682B"/></marker>
+ <marker id="a-sub" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M1,1 L11,6 L1,11 z" fill="white" stroke="#8A8A8A" stroke-width="1.4"/></marker>
+</defs>
+<rect width="2690" height="1380" fill="white"/>
+<text x="1345.0" y="38" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="28" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">Exa-AToW Workflow Ontology (exato-wf 0.2.0) — overview</text>
+<text x="1345.0" y="62" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="14" font-weight="normal" font-style="normal" fill="#555" text-anchor="middle">Plan and run classes are disjoint (a workflow step is never an execution). Coloured chips = alignment (rdfs:subClassOf) with an external ontology, see table below. Italic text = main subclasses / values.</text>
+<rect x="30" y="95" width="1635" height="740" rx="14" fill="none" stroke="#3B6EA8" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="1649" y="823" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="16" font-weight="bold" font-style="normal" fill="#3B6EA8" text-anchor="end">PLAN LAYER — prospective description (what should happen)</text>
+<rect x="1700" y="120" width="960" height="142" rx="14" fill="none" stroke="#6F6F6F" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="1716" y="250" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="16" font-weight="bold" font-style="normal" fill="#6F6F6F" text-anchor="start">CONTEXT &amp; CHARACTERISATION</text>
+<rect x="1700" y="290" width="960" height="485" rx="14" fill="none" stroke="#C0682B" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="1716" y="316" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="16" font-weight="bold" font-style="normal" fill="#C0682B" text-anchor="start">RUN LAYER — retrospective provenance (what did happen)</text>
+<rect x="1700" y="805" width="960" height="225" rx="14" fill="none" stroke="#3D8A4F" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="2644" y="1018" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="16" font-weight="bold" font-style="normal" fill="#3D8A4F" text-anchor="end">AGENTS &amp; INFRASTRUCTURE</text>
+<rect x="1680" y="1060" width="995" height="202" rx="14" fill="none" stroke="#00838F" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="1696" y="1250" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="16" font-weight="bold" font-style="normal" fill="#00838F" text-anchor="start">EXA-AToW HPC ONTOLOGY (hpc:) — referenced by exato-wf, not imported</text>
+<rect x="70.0" y="170.0" width="260" height="60" rx="10" fill="#EAF2FB" stroke="#3B6EA8" stroke-width="1.8"/>
+<text x="200" y="194.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">Workflow</text>
+<rect x="100.2" y="202.5" width="76.1" height="18" rx="9" fill="#F2F2F2" stroke="#8A8A8A" stroke-width="1.1"/>
+<text x="138.25" y="215.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#8A8A8A" text-anchor="middle">⊑ Process</text>
+<rect x="182.3" y="202.5" width="117.5" height="18" rx="9" fill="#D6E9FB" stroke="#1565C0" stroke-width="1.1"/>
+<text x="241.05" y="215.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#1565C0" text-anchor="middle">wfdesc:Workflow</text>
+<rect x="395.0" y="170.0" width="270" height="60" rx="10" fill="#EAF2FB" stroke="#3B6EA8" stroke-width="1.8"/>
+<text x="530" y="194.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">WorkflowStep</text>
+<rect x="433.65" y="202.5" width="110.60000000000001" height="18" rx="9" fill="#D6E9FB" stroke="#1565C0" stroke-width="1.1"/>
+<text x="488.95" y="215.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#1565C0" text-anchor="middle">wfdesc:Process</text>
+<rect x="550.25" y="202.5" width="76.1" height="18" rx="9" fill="#FFE0D2" stroke="#D84315" stroke-width="1.1"/>
+<text x="588.3" y="215.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#D84315" text-anchor="middle">prov:Plan</text>
+<rect x="1025.0" y="154.0" width="330" height="92" rx="10" fill="#EAF2FB" stroke="#3B6EA8" stroke-width="1.8"/>
+<text x="1190" y="179.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">Process</text>
+<rect x="1035.35" y="187.5" width="110.60000000000001" height="18" rx="9" fill="#D6E9FB" stroke="#1565C0" stroke-width="1.1"/>
+<text x="1090.6499999999999" y="200.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#1565C0" text-anchor="middle">wfdesc:Process</text>
+<rect x="1151.9499999999998" y="187.5" width="76.1" height="18" rx="9" fill="#FFE0D2" stroke="#D84315" stroke-width="1.1"/>
+<text x="1189.9999999999998" y="200.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#D84315" text-anchor="middle">prov:Plan</text>
+<rect x="1234.0499999999997" y="187.5" width="110.60000000000001" height="18" rx="9" fill="#E6DCD7" stroke="#5D4037" stroke-width="1.1"/>
+<text x="1289.3499999999997" y="200.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#5D4037" text-anchor="middle">pav:authoredBy</text>
+<text x="1190" y="216.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">usesTool → SoftwareTool</text>
+<text x="1190" y="231.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">definedInLanguage → WorkflowLanguage</text>
+<rect x="1385.0" y="164.0" width="250" height="72" rx="10" fill="#EAF2FB" stroke="#3B6EA8" stroke-width="1.8"/>
+<text x="1510" y="190.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">Tool</text>
+<text x="1510" y="206.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">CommandLineTool | ExpressionTool</text>
+<text x="1510" y="221.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">(+ AbstractOperation ⊑ Process)</text>
+<rect x="70.0" y="304.0" width="260" height="72" rx="10" fill="#EAF2FB" stroke="#3B6EA8" stroke-width="1.8"/>
+<text x="200" y="327.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">DataLink</text>
+<rect x="141.25" y="335.0" width="117.5" height="18" rx="9" fill="#D6E9FB" stroke="#1565C0" stroke-width="1.1"/>
+<text x="200.0" y="348.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#1565C0" text-anchor="middle">wfdesc:DataLink</text>
+<text x="200" y="364.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">merge / pick-value methods</text>
+<rect x="430.0" y="315.0" width="200" height="50" rx="10" fill="#EAF2FB" stroke="#3B6EA8" stroke-width="1.8"/>
+<text x="530" y="345.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">Condition</text>
+<rect x="715.0" y="310.0" width="290" height="60" rx="10" fill="#EAF2FB" stroke="#3B6EA8" stroke-width="1.8"/>
+<text x="860" y="337.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">ParallelismSpec</text>
+<text x="860" y="353.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">scatter dimensions + combination method</text>
+<rect x="395.0" y="450.0" width="270" height="60" rx="10" fill="#EAF2FB" stroke="#3B6EA8" stroke-width="1.8"/>
+<text x="530" y="477.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">Expression</text>
+<text x="530" y="493.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">verbatim code + ExpressionLanguage</text>
+<rect x="1345.0" y="296.0" width="310" height="88" rx="10" fill="#EAF2FB" stroke="#3B6EA8" stroke-width="1.8"/>
+<text x="1500" y="322.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">ExecutionRequirement</text>
+<text x="1500" y="338.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">ResourceRequest | SoftwareEnvironment</text>
+<text x="1500" y="353.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">env vars | staging | network |</text>
+<text x="1500" y="368.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">caching | engine capability</text>
+<rect x="1350.0" y="454.0" width="300" height="72" rx="10" fill="#EAF2FB" stroke="#3B6EA8" stroke-width="1.8"/>
+<text x="1500" y="480.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">SoftwareEnvironment</text>
+<text x="1500" y="496.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">Container | CondaEnvironment |</text>
+<text x="1500" y="511.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">EnvironmentModules | PackageList</text>
+<rect x="40.0" y="584.0" width="330" height="92" rx="10" fill="#EAF2FB" stroke="#3B6EA8" stroke-width="1.8"/>
+<text x="205" y="609.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">Parameter</text>
+<rect x="101.75" y="617.5" width="124.4" height="18" rx="9" fill="#D6E9FB" stroke="#1565C0" stroke-width="1.1"/>
+<text x="163.95" y="630.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#1565C0" text-anchor="middle">wfdesc:Parameter</text>
+<rect x="232.15" y="617.5" width="76.1" height="18" rx="9" fill="#FFE0D2" stroke="#D84315" stroke-width="1.1"/>
+<text x="270.2" y="630.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#D84315" text-anchor="middle">prov:Role</text>
+<text x="205" y="646.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">Input ⊑ wfdesc:Input · Output ⊑ wfdesc:Output</text>
+<text x="205" y="661.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">StepInput / StepOutput (step ports)</text>
+<rect x="50.0" y="745.0" width="300" height="60" rx="10" fill="#EAF2FB" stroke="#3B6EA8" stroke-width="1.8"/>
+<text x="200" y="772.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">DataType</text>
+<text x="200" y="788.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">primitives | Array | Record | Enum | Union</text>
+<rect x="400.0" y="739.0" width="320" height="72" rx="10" fill="#EAF2FB" stroke="#3B6EA8" stroke-width="1.8"/>
+<text x="560" y="765.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">Command line &amp; output collection</text>
+<text x="560" y="781.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">CommandLineBinding (inputs, arguments)</text>
+<text x="560" y="796.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">OutputCollection (glob, outputEval)</text>
+<rect x="1710.0" y="160.0" width="290" height="60" rx="10" fill="#F2F2F2" stroke="#6F6F6F" stroke-width="1.8"/>
+<text x="1855" y="184.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">ScientificIntent</text>
+<rect x="1762.1" y="192.5" width="76.1" height="18" rx="9" fill="#FFE0D2" stroke="#D84315" stroke-width="1.1"/>
+<text x="1800.1499999999999" y="205.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#D84315" text-anchor="middle">prov:Plan</text>
+<rect x="1844.1999999999998" y="192.5" width="103.7" height="18" rx="9" fill="#FFF6B3" stroke="#9A7B00" stroke-width="1.1"/>
+<text x="1896.0499999999997" y="205.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#9A7B00" text-anchor="middle">→ EMMO / OSMO</text>
+<rect x="2020.0" y="148.0" width="320" height="84" rx="10" fill="#F2F2F2" stroke="#6F6F6F" stroke-width="1.8"/>
+<text x="2180" y="169.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">WorkflowProperty</text>
+<rect x="2097.1" y="177.5" width="165.8" height="18" rx="9" fill="#ECE4F7" stroke="#6A4C93" stroke-width="1.1"/>
+<text x="2180.0" y="190.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#6A4C93" text-anchor="middle">Suter et al. framework</text>
+<text x="2180" y="206.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">granularity, modularity, coupling,</text>
+<text x="2180" y="221.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">flow type, data management…</text>
+<rect x="2360.0" y="154.0" width="290" height="72" rx="10" fill="#F2F2F2" stroke="#6F6F6F" stroke-width="1.8"/>
+<text x="2505" y="177.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">Provenance record &amp; FAIR</text>
+<rect x="2460.05" y="185.0" width="89.9" height="18" rx="9" fill="#FFE0D2" stroke="#D84315" stroke-width="1.1"/>
+<text x="2505.0" y="198.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#D84315" text-anchor="middle">prov:Bundle</text>
+<text x="2505" y="214.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">DataProvenance · FAIRCompliance</text>
+<rect x="1725.0" y="340.0" width="290" height="60" rx="10" fill="#FDF1E6" stroke="#C0682B" stroke-width="1.8"/>
+<text x="1870" y="364.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">ProcessRun</text>
+<rect x="1749.5" y="372.5" width="131.3" height="18" rx="9" fill="#D8F0D9" stroke="#2E7D32" stroke-width="1.1"/>
+<text x="1815.15" y="385.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#2E7D32" text-anchor="middle">wfprov:ProcessRun</text>
+<rect x="1886.8" y="372.5" width="103.7" height="18" rx="9" fill="#FFE0D2" stroke="#D84315" stroke-width="1.1"/>
+<text x="1938.6499999999999" y="385.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#D84315" text-anchor="middle">prov:Activity</text>
+<rect x="2085.0" y="334.0" width="250" height="72" rx="10" fill="#FDF1E6" stroke="#C0682B" stroke-width="1.8"/>
+<text x="2210" y="360.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">ExecutionStatus</text>
+<text x="2210" y="376.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">Queued | Running | Completed |</text>
+<text x="2210" y="391.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">Failed | Cancelled | Skipped</text>
+<rect x="2380.0" y="340.0" width="270" height="60" rx="10" fill="#FDF1E6" stroke="#C0682B" stroke-width="1.8"/>
+<text x="2515" y="364.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">WorkflowRun</text>
+<rect x="2394.5" y="372.5" width="96.80000000000001" height="18" rx="9" fill="#F2F2F2" stroke="#8A8A8A" stroke-width="1.1"/>
+<text x="2442.9" y="385.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#8A8A8A" text-anchor="middle">⊑ ProcessRun</text>
+<rect x="2497.3" y="372.5" width="138.2" height="18" rx="9" fill="#D8F0D9" stroke="#2E7D32" stroke-width="1.1"/>
+<text x="2566.4" y="385.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#2E7D32" text-anchor="middle">wfprov:WorkflowRun</text>
+<rect x="2080.0" y="495.0" width="260" height="60" rx="10" fill="#FDF1E6" stroke="#C0682B" stroke-width="1.8"/>
+<text x="2210" y="522.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">ResourceMeasurement</text>
+<text x="2210" y="538.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">peak memory, CPU time, energy…</text>
+<rect x="2385.0" y="495.0" width="250" height="60" rx="10" fill="#FDF1E6" stroke="#C0682B" stroke-width="1.8"/>
+<text x="2510" y="519.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">StepRun</text>
+<rect x="2461.6" y="527.5" width="96.80000000000001" height="18" rx="9" fill="#F2F2F2" stroke="#8A8A8A" stroke-width="1.1"/>
+<text x="2510.0" y="540.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#8A8A8A" text-anchor="middle">⊑ ProcessRun</text>
+<rect x="1690.0" y="612.0" width="280" height="76" rx="10" fill="#FDF1E6" stroke="#C0682B" stroke-width="1.8"/>
+<text x="1830" y="637.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">DataArtifact</text>
+<rect x="1723.3" y="645.0" width="117.5" height="18" rx="9" fill="#D8F0D9" stroke="#2E7D32" stroke-width="1.1"/>
+<text x="1782.05" y="658.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#2E7D32" text-anchor="middle">wfprov:Artifact</text>
+<rect x="1846.8" y="645.0" width="89.9" height="18" rx="9" fill="#FFE0D2" stroke="#D84315" stroke-width="1.1"/>
+<text x="1891.75" y="658.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#D84315" text-anchor="middle">prov:Entity</text>
+<text x="1830" y="674.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">File | Directory | Value | Collection</text>
+<rect x="2375.0" y="632.0" width="270" height="76" rx="10" fill="#FDF1E6" stroke="#C0682B" stroke-width="1.8"/>
+<text x="2510" y="657.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">Job</text>
+<rect x="2461.6" y="665.0" width="96.80000000000001" height="18" rx="9" fill="#F2F2F2" stroke="#8A8A8A" stroke-width="1.1"/>
+<text x="2510.0" y="678.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#8A8A8A" text-anchor="middle">⊑ ProcessRun</text>
+<text x="2510" y="694.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">scatter element / scheduler job</text>
+<rect x="1725.0" y="855.0" width="230" height="60" rx="10" fill="#EAF6EC" stroke="#3D8A4F" stroke-width="1.8"/>
+<text x="1840" y="879.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">SoftwareTool</text>
+<rect x="1770.9" y="887.5" width="138.2" height="18" rx="9" fill="#FFE0D2" stroke="#D84315" stroke-width="1.1"/>
+<text x="1840.0" y="900.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#D84315" text-anchor="middle">prov:SoftwareAgent</text>
+<rect x="2035.0" y="855.0" width="310" height="60" rx="10" fill="#EAF6EC" stroke="#3D8A4F" stroke-width="1.8"/>
+<text x="2190" y="879.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">WorkflowEngine</text>
+<rect x="2038.45" y="887.5" width="158.9" height="18" rx="9" fill="#D8F0D9" stroke="#2E7D32" stroke-width="1.1"/>
+<text x="2117.9" y="900.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#2E7D32" text-anchor="middle">wfprov:WorkflowEngine</text>
+<rect x="2203.35" y="887.5" width="138.2" height="18" rx="9" fill="#FFE0D2" stroke="#D84315" stroke-width="1.1"/>
+<text x="2272.45" y="900.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#D84315" text-anchor="middle">prov:SoftwareAgent</text>
+<rect x="2375.0" y="849.0" width="270" height="72" rx="10" fill="#EAF6EC" stroke="#3D8A4F" stroke-width="1.8"/>
+<text x="2510" y="875.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">ComputeInfrastructure</text>
+<text x="2510" y="891.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">LocalMachine | HPCEnvironment |</text>
+<text x="2510" y="906.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">CloudEnvironment</text>
+<rect x="2045.0" y="962.0" width="290" height="56" rx="10" fill="#EAF6EC" stroke="#3D8A4F" stroke-width="1.8"/>
+<text x="2190" y="987.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">WorkflowLanguage</text>
+<text x="2190" y="1003.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">CWL | Nextflow | Snakemake | WDL | …</text>
+<path d="M 330,200 L 395,200" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="362" y="190" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="middle" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasStep</text>
+<path d="M 665,200 L 1025,200" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="845" y="190" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="middle" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">runs</text>
+<path d="M 200,170 L 200,140 L 1120,140 L 1120,154" fill="none" stroke="#8A8A8A" stroke-width="1.5" stroke-dasharray="7 5" marker-end="url(#a-sub)"/>
+<path d="M 1385,200 L 1355,200" fill="none" stroke="#8A8A8A" stroke-width="1.5" stroke-dasharray="7 5" marker-end="url(#a-sub)"/>
+<path d="M 200,230 L 200,304" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="210" y="272" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasDataLink</text>
+<path d="M 530,230 L 530,315" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="540" y="277" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasCondition</text>
+<path d="M 640,230 L 790,310" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="735" y="258" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasParallelism</text>
+<path d="M 530,365 L 530,450" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="540" y="412" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasExpression</text>
+<path d="M 1300,244 L 1300,340 L 1345,340" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="1292" y="285" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="end" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasExecutionRequirement /</text>
+<text x="1292" y="299" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="end" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasExecutionHint</text>
+<path d="M 1080,244 L 1080,550 L 260,550 L 260,586" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="690" y="544" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="middle" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasInputParameter / hasOutputParameter</text>
+<path d="M 1500,454 L 1500,384" fill="none" stroke="#8A8A8A" stroke-width="1.5" stroke-dasharray="7 5" marker-end="url(#a-sub)"/>
+<path d="M 150,376 L 150,586" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="160" y="470" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasSource /</text>
+<text x="160" y="484" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasSink</text>
+<path d="M 200,674 L 200,745" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="210" y="714" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasDataType</text>
+<path d="M 330,668 L 470,739" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="420" y="690" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasCommandLineBinding /</text>
+<text x="420" y="704" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasOutputCollection</text>
+<path d="M 150,170 L 150,84 L 2505,84" fill="none" stroke="#3F3F3F" stroke-width="1.5"/>
+<path d="M 1855,84 L 1855,160" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="1863" y="108" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasScientificIntent</text>
+<path d="M 2180,84 L 2180,147" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="2188" y="108" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasProperty</text>
+<path d="M 2505,84 L 2505,154" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="2513" y="102" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasFAIRCompliance /</text>
+<text x="2513" y="116" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasProvenanceRecord</text>
+<path d="M 2015,370 L 2085,370" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="2050" y="360" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="middle" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasStatus</text>
+<path d="M 2015,395 L 2080,505" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="2056" y="452" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasResourceMeasurement</text>
+<path d="M 1800,400 L 1800,614" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="1790" y="500" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="end" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">consumes /</text>
+<text x="1790" y="514" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="end" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">produces</text>
+<path d="M 1790,686 C 1790,740 1880,740 1880,688" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="1835" y="752" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="middle" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">wasDerivedFrom</text>
+<path d="M 2510,495 L 2510,400" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="2520" y="452" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">isPartOfRun</text>
+<path d="M 2510,632 L 2510,555" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="2520" y="598" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">isPartOfRun</text>
+<path d="M 1800,340 L 1800,272 L 1330,272 L 1330,245" fill="none" stroke="#C0682B" stroke-width="2.2" marker-end="url(#a-br)"/>
+<text x="1565" y="266" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#A5531C" text-anchor="middle" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">isRunOf (Process or WorkflowStep)</text>
+<path d="M 1725,392 L 1652,476" fill="none" stroke="#C0682B" stroke-width="2.2" marker-end="url(#a-br)"/>
+<text x="1700" y="432" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#A5531C" text-anchor="middle" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">usedSoftwareEnvironment</text>
+<path d="M 1690,650 L 370,632" fill="none" stroke="#C0682B" stroke-width="1.9" stroke-dasharray="8 5" marker-end="url(#a-br)"/>
+<text x="1010" y="630" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#A5531C" text-anchor="middle" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">plays role: prov:qualifiedUsage / qualifiedGeneration + prov:hadRole</text>
+<path d="M 1995,400 L 1995,885 L 2035,885" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="1990" y="560" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="middle" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round" transform="rotate(-90 1990 560)">wfprov:wasEnactedBy</text>
+<path d="M 2008,400 L 2008,792 L 2510,792 L 2510,848" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="2260" y="786" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="middle" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">hasExecutionEnvironment</text>
+<path d="M 2190,921 L 2190,961" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="2200" y="946" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#333" text-anchor="start" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round">supportsLanguage</text>
+<rect x="1692.5" y="1144.0" width="205" height="62" rx="10" fill="#E0F7FA" stroke="#00838F" stroke-width="1.8"/>
+<text x="1795" y="1165.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">hpc:StorageMount</text>
+<text x="1795" y="1181.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">← storedOn</text>
+<text x="1795" y="1196.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">(from DataArtifact)</text>
+<rect x="1912.5" y="1140.0" width="185" height="70" rx="10" fill="#E0F7FA" stroke="#00838F" stroke-width="1.8"/>
+<text x="2005" y="1162.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">hpc:Supercomputer</text>
+<rect x="1942.8" y="1170.0" width="124.4" height="18" rx="9" fill="#F2F2F2" stroke="#8A8A8A" stroke-width="1.1"/>
+<text x="2005.0" y="1183.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#8A8A8A" text-anchor="middle">⊑ HPCEnvironment</text>
+<text x="2005" y="1199.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">← ranOnSupercomputer</text>
+<rect x="2107.5" y="1144.0" width="185" height="62" rx="10" fill="#E0F7FA" stroke="#00838F" stroke-width="1.8"/>
+<text x="2200" y="1172.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">hpc:Partition</text>
+<text x="2200" y="1188.5" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">← ranInPartition</text>
+<rect x="2302.5" y="1144.0" width="185" height="62" rx="10" fill="#E0F7FA" stroke="#00838F" stroke-width="1.8"/>
+<text x="2395" y="1165.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">hpc:ComputeNode</text>
+<text x="2395" y="1181.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">← ranOnNodeType</text>
+<text x="2395" y="1196.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">(node type)</text>
+<rect x="2492.5" y="1144.0" width="175" height="62" rx="10" fill="#E0F7FA" stroke="#00838F" stroke-width="1.8"/>
+<text x="2580" y="1165.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#111" text-anchor="middle">hpc:SoftwareVersion</text>
+<text x="2580" y="1181.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">← loadedSoftware-</text>
+<text x="2580" y="1196.0" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="italic" fill="#555" text-anchor="middle">Version</text>
+<path d="M 1982,400 L 1982,1112 L 2580,1112" fill="none" stroke="#3F3F3F" stroke-width="1.5"/>
+<path d="M 2005,1112 L 2005,1142" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<path d="M 2200,1112 L 2200,1142" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<path d="M 2395,1112 L 2395,1142" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<path d="M 2580,1112 L 2580,1142" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="1974" y="960" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#00838F" text-anchor="middle" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round" transform="rotate(-90 1974 960)">HPC run links (ProcessRun → hpc:)</text>
+<path d="M 1712,686 L 1712,1142" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="1704" y="960" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#00838F" text-anchor="middle" stroke="white" stroke-width="5" paint-order="stroke" stroke-linejoin="round" transform="rotate(-90 1704 960)">storedOn</text>
+<rect x="30" y="865" width="1635" height="404" rx="14" fill="#FBFBFB" stroke="#9E9E9E" stroke-width="1.6" stroke-dasharray="9 6"/>
+<text x="46" y="899" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="16" font-weight="bold" font-style="normal" fill="#333" text-anchor="start">ALIGNMENT WITH EXTERNAL ONTOLOGIES AND VOCABULARIES</text>
+<text x="46" y="925" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" fill="#555" text-anchor="start">Ontology / prefix</text>
+<text x="280" y="925" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" fill="#555" text-anchor="start">How</text>
+<text x="425" y="925" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" fill="#555" text-anchor="start">Classes of exato-wf aligned (⊑ = rdfs:subClassOf)</text>
+<text x="1110" y="925" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="12.5" font-weight="bold" font-style="normal" fill="#555" text-anchor="start">Properties</text>
+<line x1="38" y1="933" x2="1657" y2="933" stroke="#DDDDDD" stroke-width="1"/>
+<rect x="46" y="937" width="55.400000000000006" height="18" rx="9" fill="#FFE0D2" stroke="#D84315" stroke-width="1.1"/>
+<text x="73.7" y="950" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#D84315" text-anchor="middle">PROV-O</text>
+<text x="46" y="965" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="10.5" font-weight="normal" font-style="normal" fill="#777" text-anchor="start">prov:  w3.org/ns/prov#</text>
+<text x="280" y="950" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#1B5E20" text-anchor="start">owl:imports</text>
+<text x="425" y="950" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">Process, WorkflowStep, ScientificIntent ⊑ prov:Plan · Parameter ⊑ prov:Role · ProcessRun ⊑ prov:Activity</text>
+<text x="425" y="964" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">DataArtifact ⊑ prov:Entity · WorkflowEngine, SoftwareTool ⊑ prov:SoftwareAgent</text>
+<text x="425" y="978" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">DataProvenance ⊑ prov:Bundle · ArtifactCollection ⊑ prov:Collection</text>
+<text x="1110" y="950" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">consumes ⊑ prov:used · produces ⊑ prov:generated</text>
+<text x="1110" y="964" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">wasGeneratedBy ⊑ prov:wasGeneratedBy · wasDerivedFrom ⊑ prov:wasDerivedFrom</text>
+<text x="1110" y="978" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">parameter binding: prov:qualifiedUsage + prov:hadRole · prov:startedAtTime</text>
+<line x1="38" y1="987" x2="1657" y2="987" stroke="#DDDDDD" stroke-width="1"/>
+<rect x="46" y="991" width="110.60000000000001" height="18" rx="9" fill="#D6E9FB" stroke="#1565C0" stroke-width="1.1"/>
+<text x="101.30000000000001" y="1004" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#1565C0" text-anchor="middle">Wf4Ever wfdesc</text>
+<text x="46" y="1019" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="10.5" font-weight="normal" font-style="normal" fill="#777" text-anchor="start">wfdesc:  purl.org/wf4ever/wfdesc#</text>
+<text x="280" y="1004" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#37474F" text-anchor="start">referenced by IRI</text>
+<text x="425" y="1004" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">Workflow ⊑ wfdesc:Workflow · Process, WorkflowStep ⊑ wfdesc:Process · DataLink ⊑ wfdesc:DataLink</text>
+<text x="425" y="1018" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">Parameter ⊑ wfdesc:Parameter · InputParameter ⊑ wfdesc:Input · OutputParameter ⊑ wfdesc:Output</text>
+<text x="1110" y="1004" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">hasStep ⊑ wfdesc:hasSubProcess · hasDataLink ⊑ wfdesc:hasDataLink</text>
+<text x="1110" y="1018" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">hasInputParameter ⊑ wfdesc:hasInput · hasOutputParameter ⊑ wfdesc:hasOutput</text>
+<line x1="38" y1="1027" x2="1657" y2="1027" stroke="#DDDDDD" stroke-width="1"/>
+<rect x="46" y="1031" width="110.60000000000001" height="18" rx="9" fill="#D8F0D9" stroke="#2E7D32" stroke-width="1.1"/>
+<text x="101.30000000000001" y="1044" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#2E7D32" text-anchor="middle">Wf4Ever wfprov</text>
+<text x="46" y="1059" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="10.5" font-weight="normal" font-style="normal" fill="#777" text-anchor="start">wfprov:  purl.org/wf4ever/wfprov#</text>
+<text x="280" y="1044" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#37474F" text-anchor="start">referenced by IRI</text>
+<text x="425" y="1044" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">ProcessRun ⊑ wfprov:ProcessRun · WorkflowRun ⊑ wfprov:WorkflowRun</text>
+<text x="425" y="1058" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">DataArtifact ⊑ wfprov:Artifact · WorkflowEngine ⊑ wfprov:WorkflowEngine</text>
+<text x="1110" y="1044" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">isRunOf ⊑ wfprov:describedByProcess · consumes ⊑ wfprov:usedInput</text>
+<text x="1110" y="1058" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">wasGeneratedBy ⊑ wfprov:wasOutputFrom · wfprov:wasEnactedBy (used as is)</text>
+<line x1="38" y1="1067" x2="1657" y2="1067" stroke="#DDDDDD" stroke-width="1"/>
+<rect x="46" y="1071" width="96.80000000000001" height="18" rx="9" fill="#C9F1F5" stroke="#00838F" stroke-width="1.1"/>
+<text x="94.4" y="1084" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#00838F" text-anchor="middle">Exa-AToW HPC</text>
+<text x="46" y="1099" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="10.5" font-weight="normal" font-style="normal" fill="#777" text-anchor="start">hpc:  w3id.org/Exa-AToW/hpc#</text>
+<text x="280" y="1084" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#37474F" text-anchor="start">referenced by IRI</text>
+<text x="425" y="1084" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">hpc:Supercomputer ⊑ HPCEnvironment</text>
+<text x="425" y="1098" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">HPCEnvironment ⊑ ∀ requiresResourceType . hpc:HardwareModel</text>
+<text x="1110" y="1084" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">ranOnSupercomputer · ranInPartition · ranOnNodeType (→ Supercomputer, Partition, ComputeNode)</text>
+<text x="1110" y="1098" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">loadedSoftwareVersion → hpc:SoftwareVersion · storedOn → hpc:StorageMount</text>
+<line x1="38" y1="1107" x2="1657" y2="1107" stroke="#DDDDDD" stroke-width="1"/>
+<rect x="46" y="1111" width="89.9" height="18" rx="9" fill="#FFF6B3" stroke="#9A7B00" stroke-width="1.1"/>
+<text x="90.95" y="1124" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#9A7B00" text-anchor="middle">EMMO / OSMO</text>
+<text x="46" y="1139" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="10.5" font-weight="normal" font-style="normal" fill="#777" text-anchor="start">EMMO · OSMO · CHAMEO</text>
+<text x="280" y="1124" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#6D4C41" text-anchor="start">IRIs used as values</text>
+<text x="425" y="1124" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">Domain concepts used as values: materials, physical properties and phenomena, simulation methods</text>
+<text x="1110" y="1124" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">ScientificIntent targetsMaterial / targetsScientificConcept → EMMO concept</text>
+<text x="1110" y="1138" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">usesScientificMethod (Workflow, Process or step) → EMMO / OSMO method</text>
+<line x1="38" y1="1147" x2="1657" y2="1147" stroke="#DDDDDD" stroke-width="1"/>
+<rect x="46" y="1151" width="34.7" height="18" rx="9" fill="#E6DCD7" stroke="#5D4037" stroke-width="1.1"/>
+<text x="63.35" y="1164" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#5D4037" text-anchor="middle">PAV</text>
+<text x="46" y="1179" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="10.5" font-weight="normal" font-style="normal" fill="#777" text-anchor="start">pav:  purl.org/pav/</text>
+<text x="280" y="1164" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#37474F" text-anchor="start">referenced by IRI</text>
+<text x="425" y="1164" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">—</text>
+<text x="1110" y="1164" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">authoredBy ⊑ pav:authoredBy · createdOn ⊑ pav:createdOn</text>
+<line x1="38" y1="1183" x2="1657" y2="1183" stroke="#DDDDDD" stroke-width="1"/>
+<rect x="46" y="1187" width="41.6" height="18" rx="9" fill="#FADCE8" stroke="#AD1457" stroke-width="1.1"/>
+<text x="66.8" y="1200" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#AD1457" text-anchor="middle">EDAM</text>
+<text x="46" y="1215" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="10.5" font-weight="normal" font-style="normal" fill="#777" text-anchor="start">edam:  edamontology.org/</text>
+<text x="280" y="1200" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#6D4C41" text-anchor="start">IRIs used as values</text>
+<text x="425" y="1200" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">Data formats and operations used as values</text>
+<text x="1110" y="1200" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">hasFormat → EDAM format IRI · implementsOperation → EDAM operation IRI</text>
+<line x1="38" y1="1219" x2="1657" y2="1219" stroke="#DDDDDD" stroke-width="1"/>
+<rect x="46" y="1223" width="96.80000000000001" height="18" rx="9" fill="#ECE4F7" stroke="#6A4C93" stroke-width="1.1"/>
+<text x="94.4" y="1236" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#6A4C93" text-anchor="middle">Suter et al.</text>
+<text x="46" y="1251" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="10.5" font-weight="normal" font-style="normal" fill="#777" text-anchor="start">Suter et al., FGCS (2026)</text>
+<text x="280" y="1236" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#4A148C" text-anchor="start">conceptual framework</text>
+<text x="425" y="1236" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">WorkflowProperty values: AbstractionLevel, CompositionMethod, Coupling, Granularity, Modularity, FlowType,</text>
+<text x="425" y="1250" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">ExecutionControl, OrchestrationPlanning, DataManagement Granularity / Storage / Transport, DomainSpecificity</text>
+<text x="1110" y="1236" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#222" text-anchor="start">hasProperty + 12 subproperties, on a Workflow or a WorkflowEngine</text>
+<rect x="30" y="1300" width="2630" height="56" rx="10" fill="none" stroke="#BBBBBB" stroke-width="1.2"/>
+<text x="46" y="1334" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="15" font-weight="bold" font-style="normal" fill="#333" text-anchor="start">Legend</text>
+<path d="M 150,1329 L 210,1329" fill="none" stroke="#3F3F3F" stroke-width="1.5" marker-end="url(#a-rel)"/>
+<text x="222" y="1334" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="13" font-weight="normal" font-style="normal" fill="#333" text-anchor="start">object property</text>
+<path d="M 470,1329 L 530,1329" fill="none" stroke="#8A8A8A" stroke-width="1.5" stroke-dasharray="7 5" marker-end="url(#a-sub)"/>
+<text x="542" y="1334" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="13" font-weight="normal" font-style="normal" fill="#333" text-anchor="start">rdfs:subClassOf</text>
+<path d="M 790,1329 L 850,1329" fill="none" stroke="#C0682B" stroke-width="2.2" marker-end="url(#a-br)"/>
+<text x="862" y="1334" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="13" font-weight="normal" font-style="normal" fill="#333" text-anchor="start">link from run layer to plan layer</text>
+<path d="M 1110,1329 L 1170,1329" fill="none" stroke="#C0682B" stroke-width="1.9" stroke-dasharray="8 5" marker-end="url(#a-br)"/>
+<text x="1182" y="1334" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="13" font-weight="normal" font-style="normal" fill="#333" text-anchor="start">data artifact plays a parameter role</text>
+<text x="1440" y="1334" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="13" font-weight="bold" font-style="normal" fill="#333" text-anchor="start">Alignment chips:</text>
+<rect x="1560" y="1320" width="55.400000000000006" height="18" rx="9" fill="#FFE0D2" stroke="#D84315" stroke-width="1.1"/>
+<text x="1587.7" y="1333" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#D84315" text-anchor="middle">PROV-O</text>
+<rect x="1623.4" y="1320" width="110.60000000000001" height="18" rx="9" fill="#D6E9FB" stroke="#1565C0" stroke-width="1.1"/>
+<text x="1678.7" y="1333" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#1565C0" text-anchor="middle">Wf4Ever wfdesc</text>
+<rect x="1742.0" y="1320" width="110.60000000000001" height="18" rx="9" fill="#D8F0D9" stroke="#2E7D32" stroke-width="1.1"/>
+<text x="1797.3" y="1333" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#2E7D32" text-anchor="middle">Wf4Ever wfprov</text>
+<rect x="1860.6" y="1320" width="96.80000000000001" height="18" rx="9" fill="#C9F1F5" stroke="#00838F" stroke-width="1.1"/>
+<text x="1909.0" y="1333" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#00838F" text-anchor="middle">Exa-AToW HPC</text>
+<rect x="1965.3999999999999" y="1320" width="89.9" height="18" rx="9" fill="#FFF6B3" stroke="#9A7B00" stroke-width="1.1"/>
+<text x="2010.35" y="1333" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#9A7B00" text-anchor="middle">EMMO / OSMO</text>
+<rect x="2063.2999999999997" y="1320" width="34.7" height="18" rx="9" fill="#E6DCD7" stroke="#5D4037" stroke-width="1.1"/>
+<text x="2080.6499999999996" y="1333" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#5D4037" text-anchor="middle">PAV</text>
+<rect x="2105.9999999999995" y="1320" width="41.6" height="18" rx="9" fill="#FADCE8" stroke="#AD1457" stroke-width="1.1"/>
+<text x="2126.7999999999997" y="1333" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#AD1457" text-anchor="middle">EDAM</text>
+<rect x="2155.5999999999995" y="1320" width="96.80000000000001" height="18" rx="9" fill="#ECE4F7" stroke="#6A4C93" stroke-width="1.1"/>
+<text x="2203.9999999999995" y="1333" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#6A4C93" text-anchor="middle">Suter et al.</text>
+<rect x="2260.3999999999996" y="1320" width="145.1" height="18" rx="9" fill="#F2F2F2" stroke="#8A8A8A" stroke-width="1.1"/>
+<text x="2332.95" y="1333" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#8A8A8A" text-anchor="middle">exato-wf (internal)</text>
+</svg>
