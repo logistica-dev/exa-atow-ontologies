@@ -3,9 +3,121 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OWL Ontology Visualizer</title>
+    <title>OWL Ontology Visualizer — Multi-Ontology (DP)</title>
 
     <link rel="stylesheet" href="style.css">
+    <style>
+        /* Preset ontology bar: one centered row above the toolbar */
+        #presetBar {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 12px;
+            border-bottom: 1px solid rgba(0,0,0,0.08);
+        }
+        #presetBar .preset-label {
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            opacity: 0.6;
+        }
+        /* Active (loaded) preset — non-disjoint toggles can be on at once */
+        #presetBar .preset-btn.active {
+            background: #7c3aed;
+            border-color: #7c3aed;
+            color: #ffffff;
+            font-weight: 600;
+            box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.25);
+        }
+        #presetBar .preset-btn.active.abox {
+            background: #be185d;
+            border-color: #be185d;
+            box-shadow: 0 0 0 2px rgba(190, 24, 93, 0.25);
+        }
+        /* "All ontologies" — same look as an active TBox button */
+        #presetBar #btnAllOntologies.active {
+            background: #7c3aed;
+            border-color: #7c3aed;
+            color: #ffffff;
+            font-weight: 600;
+            box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.25);
+        }
+        /* Toolbar: Layout left · Search centred · Fit/Reset + stats right */
+        #toolbar .tb-side { flex: 1 1 0; display: flex; align-items: center; gap: 12px; min-width: 0; }
+        #toolbar .tb-side.tb-right { justify-content: flex-end; }
+        #toolbar .tb-center { flex: 0 0 auto; display: flex; justify-content: center; }
+        /* View panel: floating, bottom-left of the graph canvas */
+        #viewPanel {
+            display: none;               /* shown together with the toolbar */
+            position: absolute;
+            left: 12px;
+            bottom: 12px;
+            z-index: 15;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 6px;
+            padding: 10px;
+            background: rgba(255,255,255,0.92);
+            border: 1px solid rgba(0,0,0,0.1);
+            border-radius: 10px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+        }
+        #viewPanel .tb-label { margin-bottom: 2px; }
+        #viewPanel .toggle-btn { text-align: left; }
+        #presetBar .preset-btn.loading {
+            opacity: 0.6;
+            cursor: progress;
+        }
+        /* Search results dropdown */
+        #searchResults {
+            display: none;
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            min-width: 260px;
+            max-width: 420px;
+            max-height: 340px;
+            overflow-y: auto;
+            background: #ffffff;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.18);
+            z-index: 120;
+            padding: 4px 0;
+        }
+        #searchResults .sr-header {
+            padding: 6px 12px;
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+            font-weight: 700;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        #searchResults .sr-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            color: #1f2937;
+        }
+        #searchResults .sr-item:hover { background: #f5f3ff; }
+        #searchResults .sr-dot {
+            width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto;
+            border: 1px solid rgba(0,0,0,0.2);
+        }
+        #searchResults .sr-kind {
+            margin-left: auto;
+            font-size: 0.65rem;
+            color: #94a3b8;
+            text-transform: uppercase;
+        }
+        #searchResults .sr-empty { padding: 8px 12px; font-size: 0.78rem; color: #94a3b8; }
+    </style>
 
     <!-- N3.js for Turtle parsing -->
     <script src="https://unpkg.com/n3@1.17.2/browser/n3.min.js"></script>
@@ -45,11 +157,29 @@
             <input type="file" id="fileInput" accept=".ttl,.turtle,.rdf,.owl,.n3" style="display:none">
         </label>
         <button id="btnLoad" class="btn btn-primary">Upload →</button>
+        <button id="btnHelp" class="btn btn-secondary" title="Help / Navigation guide">❓ Help</button>
     </div>
 </header>
 
+<!-- ── Preset ontologies (always visible, centered) ─────────────── -->
+<div id="presetBar">
+    <span class="preset-label">Ontologies</span>
+    <button type="button" class="btn btn-secondary preset-btn" id="btnAllOntologies" title="Show the 4 ontologies (TBox) together">All ontologies</button>
+    <button type="button" class="btn btn-secondary preset-btn" data-preset="aaas"     title="Show only the AaaS ontology (TBox)">AaaS</button>
+    <button type="button" class="btn btn-secondary preset-btn" data-preset="hpc"      title="Show only the HPC Resource ontology (TBox)">HPC</button>
+    <button type="button" class="btn btn-secondary preset-btn" data-preset="pie"      title="Show only the PIE ontology (TBox)">PIE</button>
+    <button type="button" class="btn btn-secondary preset-btn" data-preset="workflow" title="Show only the Workflow ontology (TBox)">Workflow</button>
+    <span class="preset-separator" style="margin: 0 10px; color: #ccc;">|</span>
+    <span class="preset-label">Instances</span>
+    <button type="button" class="btn btn-secondary preset-btn" data-preset="hpcCenters"   title="Toggle the instances of HPC Centers">HPC Centers</button>
+    <button type="button" class="btn btn-secondary preset-btn" data-preset="hpcInstances" title="Toggle the HPC resource instances of IDRIS, CINES and TGCC">HPC Instances</button>
+    <button type="button" class="btn btn-secondary preset-btn" data-preset="workflowInstances" title="Toggle the Workflow instances">Workflow Instances</button>
+    <span class="preset-hint" style="margin-left:10px;font-size:0.68rem;color:#94a3b8;">One ontology at a time (or all) · instance sets are cumulative.</span>
+</div>
+
 <!-- ── Toolbar (hidden until ontology is loaded) ────────────────── -->
 <div id="toolbar">
+  <div class="tb-side tb-left">
     <div class="tb-group">
         <span class="tb-label">Layout</span>
         <select id="layoutSelect">
@@ -62,33 +192,26 @@
         </select>
     </div>
 
-    <div class="tb-group">
-        <span class="tb-label">View</span>
-        <button id="btnInstances"     class="toggle-btn on-rose">ABox (Instances)</button>
-        <button id="btnTBox"      class="toggle-btn on-rose">TBox (Classes)</button>
-<!---        <button id="btnTBox"      class="toggle-btn on-rose">TBox (Classes)</button> -->
-        <button id="btnSubclass" class="toggle-btn on">subClassOf</button>
-        <button id="btnProps"    class="toggle-btn on-gold">Object Properties</button>
-        <button id="btnDatatypeProps" class="toggle-btn on-gold">Datatype Props</button>
-    </div>
+  </div>
 
+  <div class="tb-center">
     <div class="tb-group">
         <div class="search-wrap">
             <span class="search-icon">🔍</span>
-            <input type="text" id="searchInput" class="search-input" placeholder="Filter classes…">
+            <input type="text" id="searchInput" class="search-input" placeholder="Search all TBox + ABox…" autocomplete="off">
+            <div id="searchResults"></div>
         </div>
     </div>
+  </div>
 
-    <div class="tb-group">
-        <button id="btnImportedConcepts" class="toggle-btn" title="Load &amp; show concepts from external ontologies used by instances">🔗 Imported Concepts</button>
-    </div>
-
+  <div class="tb-side tb-right">
     <div class="tb-group">
         <button id="btnFit"    class="icon-btn" title="Fit to screen">⊞ Fit</button>
         <button id="btnCenter" class="icon-btn" title="Reset view">↺ Reset</button>
     </div>
 
     <div class="stats-area" id="statsArea"></div>
+  </div>
 </div>
 
 <!-- ── Main ─────────────────────────────────────────────────────── -->
@@ -99,6 +222,16 @@
 
         <!-- Cytoscape canvas — must be empty so Cytoscape owns it fully -->
         <div id="cy" style="width:100%;height:100%;"></div>
+
+        <!-- View toggles — floating panel, bottom-left of the canvas -->
+        <div id="viewPanel">
+            <span class="tb-label">View</span>
+            <button id="btnInstances"     class="toggle-btn on-rose">ABox (Instances)</button>
+            <button id="btnTBox"          class="toggle-btn on-rose">TBox (Classes)</button>
+            <button id="btnSubclass"      class="toggle-btn on">subClassOf</button>
+            <button id="btnProps"         class="toggle-btn on-gold">Object Properties</button>
+            <button id="btnDatatypeProps" class="toggle-btn on-gold">Datatype Props</button>
+        </div>
 
         <!-- Welcome message — absolute overlay, safe from Cytoscape -->
         <div id="welcome" style="position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;">
@@ -152,6 +285,10 @@
             <span>Instance</span>
         </div>
         <div class="leg-item">
+            <div style="width: 18px; height: 12px; background: #ec4899; opacity: 0.35; border: 3px double #f59e0b; border-radius: 2px; display: inline-block; margin-right: 6px;"></div>
+            <span>Shared instance (same URI in &gt;1 source)</span>
+        </div>
+        <div class="leg-item">
             <div style="width: 12px; height: 12px; background: #a7f3d0; opacity: 0.3; border: 1px solid #059669; transform: rotate(45deg); display: inline-block; margin-right: 6px;"></div>
             <span>Datatype</span>
         </div>
@@ -191,6 +328,24 @@
   </div>
 </div>
 
+<!-- ── Help Modal ──────────────────────────────────────────────── -->
+<div id="helpModal" style="display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.55);align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:12px;padding:28px 32px;width:640px;max-width:90vw;max-height:85vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,0.22);position:relative;">
+    <button id="helpModalClose" style="position:absolute;top:12px;right:16px;background:none;border:none;font-size:1.4rem;cursor:pointer;color:#888;">✕</button>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;padding-right:28px;">
+      <div id="helpTitle" style="font-size:1.15rem;font-weight:700;color:#3b0764;">❓ Navigation guide</div>
+      <div id="helpLangSwitch" style="display:flex;gap:4px;flex-shrink:0;">
+        <button data-lang="en" class="help-lang-btn">EN</button>
+        <button data-lang="fr" class="help-lang-btn">FR</button>
+      </div>
+    </div>
+    <div id="helpSubtitle" style="font-size:0.8rem;color:#94a3b8;margin-bottom:16px;"></div>
+
+    <div id="helpContentBody" style="font-size:0.85rem;color:#334155;line-height:1.55;"></div>
+  </div>
+</div>
+
 
 <!-- ══════════════════════════════════════════════════════════════ -->
 <!--                        JAVASCRIPT                            -->
@@ -208,6 +363,23 @@ const RDFS = 'http://www.w3.org/2000/01/rdf-schema#';
 const SKOS = 'http://www.w3.org/2004/02/skos/core#';
 const FOAF = 'http://xmlns.com/foaf/0.1/';
 
+// Meta-types that are never domain classes, so a subject typed only with one
+// of these is a class/property/ontology — not a domain instance.
+const OWL_META_TYPES = new Set([
+    OWL + 'Ontology', OWL + 'Class', OWL + 'NamedIndividual',
+    OWL + 'ObjectProperty', OWL + 'DatatypeProperty', OWL + 'AnnotationProperty',
+    OWL + 'TransitiveProperty', OWL + 'SymmetricProperty', OWL + 'AsymmetricProperty',
+    OWL + 'FunctionalProperty', OWL + 'InverseFunctionalProperty',
+    OWL + 'ReflexiveProperty', OWL + 'IrreflexiveProperty',
+    OWL + 'Restriction', OWL + 'AllDisjointClasses', OWL + 'Axiom',
+    RDFS + 'Class', RDFS + 'Datatype', RDFS + 'DatatypeProperty',
+    RDFS + 'ObjectProperty', RDFS + 'AnnotationProperty',
+]);
+
+function isDomainInstanceType(t) {
+    return !!t && !OWL_META_TYPES.has(t) && !isSystemUri(t);
+}
+
 // ─────────────────────────────────────────────────────────────────
 // Colour palette (one per top-level branch)
 // ─────────────────────────────────────────────────────────────────
@@ -224,6 +396,12 @@ const PALETTE = [
     '#4ade80', // green-400
     '#e879f9', // fuchsia-400
     '#67e8f9', // cyan-300
+    '#a3e635', // lime-400
+    '#f59e0b', // amber-500
+    '#38bdf8', // sky-400
+    '#c084fc', // purple-400
+    '#fb7185', // rose-400
+    '#94a3b8', // slate-400
 ];
 
 // ─────────────────────────────────────────────────────────────────
@@ -815,34 +993,83 @@ function extractOntology(store) {
 // Assign branch colours via BFS from roots
 // ─────────────────────────────────────────────────────────────────
 function assignColors(classes, subClassEdges) {
+    // One colour per *branch*. Colouring only by root class is not enough:
+    // in HPC ~80% of the classes sit under hpc:HPCResource, so they all got
+    // the same colour. A branch that is too big is split into its sub-branches
+    // (each sub-branch with >= MIN_BRANCH classes gets its own colour; small
+    // children keep the parent's colour) until no branch is above MAX_SHARE
+    // of the classes. With several ontologies at once the palette may wrap;
+    // the biggest branches always get the first (distinct) colours.
+    const MIN_BRANCH = 3;
+    const MAX_SHARE  = 0.15;
+
     const children  = new Map();  // parent → [child]
     const hasParent = new Set();
-
     for (const { from, to } of subClassEdges) {
+        if (!classes.has(from) || !classes.has(to) || from === to) continue;
         if (!children.has(to)) children.set(to, []);
         children.get(to).push(from);
         hasParent.add(from);
     }
 
+    // Subtree sizes (guarded against cycles / multiple inheritance)
+    const sizeCache = new Map();
+    function subtreeSize(uri, seen = new Set()) {
+        if (sizeCache.has(uri)) return sizeCache.get(uri);
+        if (seen.has(uri)) return 0;
+        seen.add(uri);
+        let n = 1;
+        for (const c of (children.get(uri) || [])) n += subtreeSize(c, seen);
+        sizeCache.set(uri, n);
+        return n;
+    }
+
+    // Branch heads: start with the roots, then split the biggest branches
     const roots = [...classes.keys()].filter(u => !hasParent.has(u));
-    const colorMap = new Map();
-    let ci = 0;
-
-    function propagate(uri, color) {
-        colorMap.set(uri, color);
-        for (const child of (children.get(uri) || [])) {
-            propagate(child, color);
+    const heads = new Set(roots);
+    const total = classes.size || 1;
+    // effective size of a head = its subtree minus sub-heads already split off
+    function headSize(h) {
+        let n = subtreeSize(h);
+        for (const c of (children.get(h) || [])) if (heads.has(c)) n -= subtreeSize(c);
+        return n;
+    }
+    for (let guard = 0; guard < 50; guard++) {
+        let best = null, bestSize = 0;
+        for (const h of heads) {
+            const splittable = (children.get(h) || [])
+                .some(c => !heads.has(c) && subtreeSize(c) >= MIN_BRANCH);
+            if (!splittable) continue;
+            const n = headSize(h);
+            if (n > bestSize) { best = h; bestSize = n; }
         }
+        if (!best || bestSize / total <= MAX_SHARE) break;
+        const kids = (children.get(best) || [])
+            .filter(c => !heads.has(c) && subtreeSize(c) >= MIN_BRANCH)
+            .sort((a, b) => subtreeSize(b) - subtreeSize(a));
+        for (const c of kids) heads.add(c);
     }
 
-    for (const root of roots) {
-        propagate(root, PALETTE[ci++ % PALETTE.length]);
+    // Colour heads (biggest first, so the main branches get distinct colours)
+    const headColor = new Map();
+    let ci = 0;
+    for (const h of [...heads].sort((a, b) => subtreeSize(b) - subtreeSize(a))) {
+        headColor.set(h, PALETTE[ci++ % PALETTE.length]);
     }
+
+    const colorMap = new Map();
+    function propagate(uri, color, seen = new Set()) {
+        if (seen.has(uri)) return;
+        seen.add(uri);
+        if (headColor.has(uri)) color = headColor.get(uri);
+        if (!colorMap.has(uri)) colorMap.set(uri, color);
+        for (const child of (children.get(uri) || [])) propagate(child, color, seen);
+    }
+    for (const root of roots) propagate(root, headColor.get(root));
 
     for (const uri of classes.keys()) {
         if (!colorMap.has(uri)) colorMap.set(uri, '#94a3b8');
     }
-
     return colorMap;
 }
 
@@ -871,6 +1098,7 @@ function buildElements(ontology) {
     // Nodes - Instances
     for (const [uri, inst] of instances) {
         const classNode = classes.get(inst.type); // Obtencion del objeto de la clase
+        const srcs = inst.sources || [];
         elements.push({
             data: {
                 id:      uri,
@@ -880,6 +1108,10 @@ function buildElements(ontology) {
                 uri:     uri,
                 type:    'instance',
                 classType: inst.type,
+                allTypes:  inst.allTypes || [inst.type],
+                sources:   srcs,
+                sourceLabels: inst.sourceLabels || [],
+                isShared:  srcs.length > 1,
                 // PASAMOS EL VALOR AQUÍ (por defecto true si no existe)
                 isCurrentMember: inst.isCurrentMember !== false,
                 classColor: classNode ? classNode.color : '#ec4899' // <--- Guardamos el color aquí
@@ -993,25 +1225,33 @@ function buildElements(ontology) {
     let instIdx = 0;
     const seenInst = new Set();
     for (const [uri, inst] of instances) {
-        // Skip OWL meta-types (owl:NamedIndividual, etc.) — not real domain classes
-        if (OWL_META.has(inst.type)) continue;
-        // Skip if the target class node doesn't exist in the graph (e.g. from unloaded imports)
-        if (!nodeIds.has(inst.type)) {
-            console.warn('⚠ instanceOf edge skipped — target node not in graph:', inst.type, '← for instance:', uri);
-            continue;
-        }
-        const key = uri + '|' + inst.type;
-        if (seenInst.has(key)) continue;
-        seenInst.add(key);
-        elements.push({
-            data: {
-                id:       'inst_' + instIdx++,
-                source:   uri,
-                target:   inst.type,
-                label:    'type',
-                edgeType: 'instanceOf'
+        // Draw an edge to EVERY non-meta type (an instance can belong to
+        // classes coming from several loaded TBoxes).
+        const types = (inst.allTypes && inst.allTypes.length) ? inst.allTypes : [inst.type];
+        const drawnTypes = new Set();
+        for (const typeUri of types) {
+            if (!typeUri) continue;
+            // Skip OWL meta-types (owl:NamedIndividual, etc.) — not real domain classes
+            if (OWL_META.has(typeUri)) continue;
+            // Skip if the target class node doesn't exist in the graph (e.g. from unloaded imports)
+            if (!nodeIds.has(typeUri)) {
+                console.warn('⚠ instanceOf edge skipped — target node not in graph:', typeUri, '← for instance:', uri);
+                continue;
             }
-        });
+            const key = uri + '|' + typeUri;
+            if (seenInst.has(key) || drawnTypes.has(typeUri)) continue;
+            drawnTypes.add(typeUri);
+            seenInst.add(key);
+            elements.push({
+                data: {
+                    id:       'inst_' + instIdx++,
+                    source:   uri,
+                    target:   typeUri,
+                    label:    'type',
+                    edgeType: 'instanceOf'
+                }
+            });
+        }
     }
     
     // Instance → Instance edges (object properties)
@@ -1050,6 +1290,12 @@ let showInstances     = true;
 let showSubclass      = true;
 let showPropEdges     = true;
 let showDatatypeProps = true;
+
+// true when an ontology (or a user-loaded file) is active. With only
+// instance sets on, the TBox is not "drawn": instances take the colours of
+// their classes (ABox-only mode), exactly as when the TBox view is off.
+let schemaActive = true;
+function isTBoxDrawn() { return showTBox && schemaActive; }
 
 function initCytoscape(elements) {
     if (cy) { cy.destroy(); cy = null; }
@@ -1159,7 +1405,7 @@ function initCytoscape(elements) {
         		    'text-background-shape': 'round-rectangle',
 		            'text-background-padding': '3px',
                     'opacity':                0.75,
-                    'min-zoomed-font-size':   5,
+                    'min-zoomed-font-size':   8,
                     'transition-property':    'opacity, width',
                     'transition-duration':    '120ms'
                 }
@@ -1190,6 +1436,16 @@ function initCytoscape(elements) {
                     'min-zoomed-font-size': 4,
                     'transition-property': 'background-opacity, border-width',
                     'transition-duration': '120ms'
+                }
+            },
+            // ─ Shared instance (present in >1 active source) ────────
+            {
+                selector: 'node[type="instance"][?isShared]',
+                style: {
+                    'border-color':  '#f59e0b',
+                    'border-width':  3,
+                    'border-style':  'double',
+                    'border-opacity': 1
                 }
             },
             // Estilo para miembros no actuales (isCurrentMember = false)
@@ -1282,7 +1538,7 @@ function initCytoscape(elements) {
                     'text-background-shape':  'round-rectangle',
                     'text-background-padding': '2px',
                     'opacity':                0.6,
-                    'min-zoomed-font-size':   4,
+                    'min-zoomed-font-size':   9,   // 'type' labels only when zoomed in
                     'transition-property':    'opacity, width',
                     'transition-duration':    '120ms'
                 }
@@ -1304,6 +1560,7 @@ function initCytoscape(elements) {
 	    	    'text-background-opacity': 0.9,
 	    	    'text-background-shape': 'round-rectangle',
 	    	    'text-background-padding': '3px',
+	    	    'min-zoomed-font-size': 9,    // hide edge labels when zoomed out
 	    	    'opacity':              0.9
 	    	    }
 	        },
@@ -1695,11 +1952,25 @@ function renderInfoPanel(node) {
 
         }
 
-        // 3. Mostrar el Tipo (Clase)
-        html += `<div class="section-title">▲ Type</div>`;
-        html += `<span class="pill"
-            style="background:${col}1a;color:${col};border-color:${col}40"
-            data-nid="${esc(inst.type)}">${esc(classNode.length ? classNode.data('label') : 'Unknown')}</span>`;
+        // 3. Mostrar el/los Tipo(s) (Clase) — una instancia puede tener varios tipos
+        const allTypes = node.data('allTypes') || [inst.type];
+        html += `<div class="section-title">▲ Type${allTypes.length > 1 ? 's' : ''}</div>`;
+        allTypes.forEach(t => {
+            const tn = cy.getElementById(t);
+            const c  = tn.length ? tn.data('nodeColor') : col;
+            html += `<span class="pill"
+                style="background:${c}1a;color:${c};border-color:${c}40"
+                data-nid="${esc(t)}">${esc(tn.length ? tn.data('label') : localName(t))}</span>`;
+        });
+
+        // 3b. Provenance — which sources define this instance (shared detection)
+        const sourceLabels = node.data('sourceLabels') || [];
+        if (sourceLabels.length > 1) {
+            html += `<div class="section-title">★ Shared instance — found in ${sourceLabels.length} sources</div>`;
+            sourceLabels.forEach(s => {
+                html += `<span class="pill" style="background:#fef3c7;color:#92400e;border-color:#f59e0b66">${esc(s)}</span>`;
+            });
+        }
 
         // 4. Mostrar Relaciones con otras Instancias (NUEVO)
         const edges = node.connectedEdges(':visible');
@@ -1819,6 +2090,7 @@ function applyLayout(name) {
 // ─────────────────────────────────────────────────────────────────
 function applyInstanceColoring() {
     if (!cy) return;
+    const tboxOn = isTBoxDrawn();
 
     cy.nodes('[type="instance"]').forEach(instNode => {
         // Get the class this instance belongs to
@@ -1831,7 +2103,7 @@ function applyInstanceColoring() {
         const activeBorder = '#be185d';
         const inactiveBorder = '#475569';
 
-        if (!showTBox && classType) {
+        if (!tboxOn && classType) {
             const classNode = cy.getElementById(classType);
             if (classNode.length > 0) {
                 const classColor = classNode.data('nodeColor');
@@ -1851,8 +2123,11 @@ function applyInstanceColoring() {
                     'shape': 'round-rectangle',
                     'font-style': 'normal'
                 });
+                if (instNode.data('isShared')) {
+                    instNode.style({ 'border-color': '#f59e0b', 'border-width': 3, 'border-style': 'double', 'border-opacity': 1 });
+                }
             }
-        } else if (showTBox) {
+        } else if (tboxOn) {
             // Estilo estándar (con la TBox visible)
             instNode.style({
                 'background-color': isCurrent ? activeColor : inactiveColor,
@@ -1864,11 +2139,14 @@ function applyInstanceColoring() {
                 'shape': 'ellipse',
                 'font-style': isCurrent ? 'italic' : 'normal'
             });
+            if (instNode.data('isShared')) {
+                instNode.style({ 'border-color': '#f59e0b', 'border-width': 3, 'border-style': 'double', 'border-opacity': 1 });
+            }
         }
     });
 
     // ── Style exposed class-reference bubbles in ABox-only mode ────
-    if (!showTBox && showInstances) {
+    if (!tboxOn && showInstances) {
         // Collect IDs of class nodes that are currently visible (exposed by applyEdgeVisibility)
         cy.nodes('[type="class"]').forEach(classNode => {
             if (classNode.style('display') === 'none') return;
@@ -1887,7 +2165,7 @@ function applyInstanceColoring() {
                 'font-size':          '10px'
             });
         });
-    } else if (showTBox) {
+    } else if (tboxOn) {
         // Reset class nodes to their normal TBox round-rectangle style
         cy.nodes('[type="class"]').forEach(classNode => {
             const col = classNode.data('nodeColor') || '#94a3b8';
@@ -1909,7 +2187,7 @@ function applyInstanceColoring() {
 
     // Apply colors to instance relation edges when TBox is hidden
     cy.edges('[edgeType="instanceRelation"]').forEach(edge => {
-        if (!showTBox) {
+        if (!tboxOn) {
             // Get the source instance node
             const srcNode = edge.source();
             const srcClassType = srcNode.data('classType');
@@ -1928,7 +2206,7 @@ function applyInstanceColoring() {
                     });
                 }
             }
-        } else if (showTBox) {
+        } else if (tboxOn) {
             // Reset to default edge styling
             edge.style({
                 'line-color': '#22c55e',
@@ -1946,9 +2224,10 @@ function applyInstanceColoring() {
 // ─────────────────────────────────────────────────────────────────
 function applyEdgeVisibility() {
     if (!cy) return;
+    const tboxOn = isTBoxDrawn();
 
     // ── 1. TBox (class) nodes ────────────────────────────────────────
-    if (showTBox) {
+    if (tboxOn) {
         // Full TBox: show all class nodes normally
         cy.nodes('[type="class"]').style('display', 'element');
     } else {
@@ -1959,11 +2238,11 @@ function applyEdgeVisibility() {
 
     // ── 2. TBox-only edges ───────────────────────────────────────────
     cy.edges('[edgeType="subClassOf"]').style('display',
-        (showTBox && showSubclass)      ? 'element' : 'none');
+        (tboxOn && showSubclass)      ? 'element' : 'none');
     cy.edges('[edgeType="objectProperty"]').style('display',
-        (showTBox && showPropEdges)     ? 'element' : 'none');
+        (tboxOn && showPropEdges)     ? 'element' : 'none');
     cy.edges('[edgeType="datatypeProperty"]').style('display',
-        (showTBox && showDatatypeProps) ? 'element' : 'none');
+        (tboxOn && showDatatypeProps) ? 'element' : 'none');
 
     // ── 3. ABox nodes & instance-relation edges ──────────────────────
     cy.nodes('[type="instance"]').style('display',
@@ -1980,7 +2259,7 @@ function applyEdgeVisibility() {
         showInstances ? 'element' : 'none');
 
     // ── 5. ABox-only mode: expose class nodes referenced by instances ─
-    if (showInstances && !showTBox) {
+    if (showInstances && !tboxOn) {
         // Collect class-node IDs that are targets of visible instance edges
         const referencedClassIds = new Set();
 
@@ -2025,7 +2304,7 @@ function debug(...args) {
 // ─────────────────────────────────────────────────────────────────
 // Main processing pipeline
 // ─────────────────────────────────────────────────────────────────
-async function loadTTLWithImports(url, store, visited = new Set(), depth = 0) {
+async function loadTTLWithImports(url, store, visited = new Set(), depth = 0, originSink = null) {
     const indent = '  '.repeat(depth);
 
     if (visited.has(url)) {
@@ -2038,7 +2317,7 @@ async function loadTTLWithImports(url, store, visited = new Set(), depth = 0) {
 
     let text = "";
     try {
-        const res = await fetch(url);
+        const res = await fetch(url, { headers: { 'Accept': 'text/turtle, application/x-turtle;q=0.9, */*;q=0.1' } });
         if (!res.ok) {
             console.warn(`${indent}⚠️ Failed to load resource (Status ${res.status}): ${url}`);
             // Si es la ontología raíz (depth == 0) sí debemos lanzar error, si es un import remoto, lo ignoramos
@@ -2053,6 +2332,14 @@ async function loadTTLWithImports(url, store, visited = new Set(), depth = 0) {
         }
         // Si es un sub-import, no dejamos que muera la app: simplemente salimos de esta rama
         return; 
+    }
+
+    // A persistent URL (w3id.org) may answer with its HTML documentation page
+    // instead of Turtle when it does not honour content negotiation.
+    if (/^\s*<(!doctype\s+html|html)/i.test(text)) {
+        console.warn(`${indent}⚠️ Received HTML instead of Turtle from: ${url}`);
+        if (depth === 0) throw new Error('The URL returned an HTML page, not Turtle: ' + url);
+        return;
     }
 
     debug(indent + '   size:', text.length, 'chars');
@@ -2078,6 +2365,7 @@ async function loadTTLWithImports(url, store, visited = new Set(), depth = 0) {
 //    debug(indent + '   quads parsed:', quads.length);
 //
     store.addQuads(quads);
+    if (originSink) originSink.push({ url, quads, depth });
     debug(indent + '   store size now:', store.size);
 
     // Detect imports
@@ -2096,7 +2384,7 @@ async function loadTTLWithImports(url, store, visited = new Set(), depth = 0) {
 
     // Recurse
     for (const imp of imports) {
-        await loadTTLWithImports(imp, store, visited, depth + 1);
+        await loadTTLWithImports(imp, store, visited, depth + 1, originSink);
     }
 }
 
@@ -2167,6 +2455,7 @@ async function processText(ttlText, sourceName) {
     `;
 
     document.getElementById('toolbar').style.display = 'flex';
+    document.getElementById('viewPanel').style.display = 'flex';
     document.getElementById('legend').style.display  = 'flex';
     setStatus(`${nClass} classes · ${nInst} instances · ${nPEdges} object props · ${nDTEdges} datatype props — ${sourceName}`);
     setLoading(false);
@@ -2178,6 +2467,19 @@ async function processStore(store, sourceName) {
     await new Promise(r => setTimeout(r, 20));
 
     const ontology = extractOntology(store);
+
+    // ── Annotate instances with the active source(s) that define them ──
+    // Used to detect/flag "shared" instances (the same URI coming from
+    // more than one loaded ABox/TBox).
+    if (typeof instanceSourceMap !== 'undefined' && instanceSourceMap.size) {
+        for (const [uri, inst] of ontology.instances) {
+            const entry = instanceSourceMap.get(uri);
+            if (entry) {
+                inst.sources      = [...entry.ids];
+                inst.sourceLabels = [...entry.labels];
+            }
+        }
+    }
     parsedData = ontology;
 
     setLoading(true, 'Building graph…');
@@ -2191,10 +2493,35 @@ async function processStore(store, sourceName) {
     applyLayout(layoutName);
     applyEdgeVisibility();
 
+    // ── Stats chips (mirrors processText) ─────────────────────────
+    const nClass    = ontology.classes.size;
+    const nSub      = ontology.subClassEdges.length;
+    const nPEdges   = elements.filter(e => e.data.edgeType === 'objectProperty').length;
+    const nDatatype = ontology.datatypeProperties.size;
+    const nDTEdges  = elements.filter(e => e.data.edgeType === 'datatypeProperty').length;
+    const nInst     = ontology.instances.size;
+    const nShared   = [...ontology.instances.values()].filter(i => (i.sources || []).length > 1).length;
+
+    document.getElementById('statsArea').innerHTML = `
+        <div class="chip"><em>${nClass}</em> classes</div>
+        <div class="chip"><em>${nSub}</em> subClassOf</div>
+        <div class="chip"><em>${nPEdges}</em> object props</div>
+        <div class="chip"><em>${nDatatype}</em> datatype props</div>
+        <div class="chip"><em>${nInst}</em> instances</div>
+        ${nShared ? `<div class="chip" title="Same instance URI found in more than one active source" style="border-color:#f59e0b;color:#92400e;">★ <em>${nShared}</em> shared</div>` : ''}
+    `;
+
     document.getElementById('toolbar').style.display = 'flex';
+    document.getElementById('viewPanel').style.display = 'flex';
     document.getElementById('legend').style.display  = 'flex';
 
-    setStatus('Loaded with imports → ' + sourceName);
+    // Re-apply an active search filter (search works across ALL loaded aboxes)
+    const si = document.getElementById('searchInput');
+    if (si && si.value.trim()) {
+        si.dispatchEvent(new Event('input'));
+    }
+
+    setStatus(`${nClass} classes · ${nInst} instances${nShared ? ` · ★ ${nShared} shared` : ''} · ${nPEdges} object props · ${nDTEdges} datatype props — ${sourceName}`);
     setLoading(false);
 }
 // ─────────────────────────────────────────────────────────────────
@@ -2207,8 +2534,9 @@ async function loadFromURL(url) {
     let text;
     try {
         const store = new N3.Store();
+        const provenance = [];
 
-        await loadTTLWithImports(url, store);
+        await loadTTLWithImports(url, store, new Set(), 0, provenance);
 
         await processStore(store, url);
 
@@ -2236,6 +2564,11 @@ function loadFromFile(file) {
             // Add main file
             store.addQuads(quads);
 
+            // Provenance: depth 0 = this file, depth > 0 = owl:imports.
+            // Needed so the canonical-instance filter can tell the TBox content
+            // pulled in through imports apart from the ABox's own triples.
+            const provenance = [{ url: 'file:' + file.name, quads, depth: 0 }];
+
             // Detect owl:imports
             const imports = [];
 
@@ -2253,7 +2586,9 @@ function loadFromFile(file) {
             for (const imp of imports) {
                 try {
                     setLoading(true, 'Loading import…');
-                    await loadTTLWithImports(imp, store, new Set(), 1); // depth=1 → CORS failures are non-fatal
+                    const impProv = [];
+                    await loadTTLWithImports(imp, store, new Set(), 1, impProv); // depth=1 → CORS failures are non-fatal
+                    provenance.push(...impProv);
                 } catch (impErr) {
                     console.warn('⚠ Could not load import (skipped):', imp, impErr.message);
                     failedImports.push(imp);
@@ -2263,8 +2598,10 @@ function loadFromFile(file) {
                 showToast(`⚠ ${failedImports.length} import(s) could not be fetched (CORS/network) — visualising without them.`, 7000);
             }
 
-            // Process everything
-            await processStore(store, file.name);
+            // Register as an additive custom ABox source (toggleable)
+            const srcId = 'file:' + file.name;
+            registerQuadsSource(srcId, '📄 ' + file.name, store.getQuads(null, null, null, null), 'custom', provenance);
+            await rebuildFromActiveSources('📄 ' + file.name);
 
         } catch (err) {
             console.error('🔴 Full error:', err);
@@ -2285,30 +2622,509 @@ function loadFromFile(file) {
 document.getElementById('btnLoad').addEventListener('click', () => {
     const url = document.getElementById('ttlUrl').value.trim();
     if (!url) { showToast('Please enter a URL.'); return; }
-    loadFromURL(url);
+    activateUrlSource(url);
 });
+
+// ═════════════════════════════════════════════════════════════════
+// MULTI-SOURCE (additive) LOADING
+// ─────────────────────────────────────────────────────────────
+// Every preset / uploaded file is registered as a *source*. Sources are
+// NOT mutually exclusive: any number can be active at once. The graph is
+// rebuilt from the union of the quads of all active sources, so:
+//   • TBox sources (HPC / Workflow / PIE) accumulate;
+//   • ABox sources accumulate;
+//   • identical instance URIs collapse into one node (deduplication);
+//   • search runs over the whole merged graph as a single ABox.
+// ═════════════════════════════════════════════════════════════════
+
+// id → { id, url, fallback, label, kind, quads, active, status }
+const sourceRegistry = new Map();
+
+// instance URI → { ids:Set, labels:Set }  (which active source defines it)
+let instanceSourceMap = new Map();
+
+const PRESET_ONTOLOGIES = {
+    // ── TBox ────────────────────────────────────────────────
+    aaas:     { // GitLab's /-/raw/ URL sends no CORS header, so browsers block it.
+                // The API "files/raw" endpoint serves the same file WITH CORS.
+                url: 'https://gitlab.com/api/v4/projects/ontologies_exa_atow%2Fapplication-services/repository/files/AaaS%20ontology.ttl/raw?ref=main',
+                fallback: '../../application-services/AaaS ontology.ttl',
+                label: 'AaaS (TBox)', kind: 'tbox' },
+    workflow: { url: 'https://cnherrera.github.io/Exa-AToW_onto/workflow_ontology/exaatow_workflow_ontology.ttl',
+                fallback: '../../workflow_ontology/workflow_ontology.ttl',
+                label: 'Workflow (TBox)', kind: 'tbox' },
+    hpc:      { url: 'https://w3id.org/Exa-AToW/hpc/hpc.ttl',
+                fallback: '../../hpc_ontology/hpc.ttl',
+                label: 'HPC (TBox)', kind: 'tbox' },
+    pie:      { url: 'https://raw.githubusercontent.com/logistica-dev/exa-atow-ontologies/refs/heads/main/impactsHPC_ontology/PIE.ttl',
+                fallback: '../../impactsHPC_ontology/PIE.ttl',
+                label: 'PIE (TBox)', kind: 'tbox' },
+    // ── ABox ────────────────────────────────────────────────
+    // Instance URLs (temporary location, to be updated later)
+    hpcCenters:       { url: 'https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/refs/heads/main/hpc_ontology/instances/hpc-centers.ttl',
+                        fallback: '../../hpc_ontology/instances/hpc-centers.ttl',
+                        label: 'HPC Centers', kind: 'abox' },
+    // "HPC Instances" button = the three per-centre files below (see INSTANCE_GROUPS)
+    hpcInstancesIDRIS:{ url: 'https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/refs/heads/main/hpc_ontology/instances/hpc-instances-idris.ttl',
+                        fallback: '../../hpc_ontology/instances/hpc-instances-idris.ttl',
+                        label: 'HPC Instances (IDRIS)', kind: 'abox' },
+    hpcInstancesCINES:{ url: 'https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/refs/heads/main/hpc_ontology/instances/hpc-instances-cines.ttl',
+                        fallback: '../../hpc_ontology/instances/hpc-instances-cines.ttl',
+                        label: 'HPC Instances (CINES)', kind: 'abox' },
+    hpcInstancesTGCC: { url: 'https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/refs/heads/main/hpc_ontology/instances/hpc-instances-tgcc.ttl',
+                        fallback: '../../hpc_ontology/instances/hpc-instances-tgcc.ttl',
+                        label: 'HPC Instances (TGCC)', kind: 'abox' },
+    workflowInstances:{ url: 'https://cnherrera.github.io/Exa-AToW_onto/workflow_ontology/workflow_knowledge_graph.ttl',
+                        fallback: '../../workflow_ontology/workflow_knowledge_graph.ttl',
+                        label: 'Workflow Instances', kind: 'abox' },
+};
+
+function registerPresetSources() {
+    for (const [id, cfg] of Object.entries(PRESET_ONTOLOGIES)) {
+        sourceRegistry.set(id, {
+            id, url: cfg.url, fallback: cfg.fallback, label: cfg.label, kind: cfg.kind,
+            quads: null, active: false, status: 'idle'
+        });
+    }
+}
+
+function getSourceButton(id) {
+    return document.querySelector(`#presetBar .preset-btn[data-preset="${id}"]`);
+}
+
+const ONTOLOGY_IDS = ['aaas', 'hpc', 'pie', 'workflow'];
+// One button → several instance files, toggled together
+const INSTANCE_GROUPS = {
+    hpcInstances: { label: 'HPC Instances', members: ['hpcInstancesIDRIS', 'hpcInstancesCINES', 'hpcInstancesTGCC'] },
+};
+// true while the user is in "All ontologies" mode
+let allOntologiesMode = false;
+
+function refreshSourceButtons() {
+    for (const [id, src] of sourceRegistry) {
+        const btn = getSourceButton(id);
+        if (!btn) continue;
+        // In "All ontologies" mode only the All button is highlighted
+        const on = src.active && !(allOntologiesMode && src.kind === 'tbox');
+        btn.classList.toggle('active', on);
+        btn.classList.toggle('abox',   src.kind === 'abox');
+        btn.classList.toggle('loading', src.status === 'loading');
+    }
+    const allBtn = document.getElementById('btnAllOntologies');
+    if (allBtn) allBtn.classList.toggle('active', allOntologiesMode);
+    for (const [gid, g] of Object.entries(INSTANCE_GROUPS)) {
+        const btn = getSourceButton(gid);
+        if (!btn) continue;
+        const members = g.members.map(m => sourceRegistry.get(m)).filter(Boolean);
+        btn.classList.toggle('active',  members.some(m => m.active));
+        btn.classList.add('abox');
+        btn.classList.toggle('loading', members.some(m => m.status === 'loading'));
+    }
+}
+
+// Toggle a group of instance files with one button. A file that fails to
+// load is skipped (with a warning) and the rest are still shown.
+async function toggleInstanceGroup(gid) {
+    const g = INSTANCE_GROUPS[gid];
+    const members = g.members.map(m => sourceRegistry.get(m)).filter(Boolean);
+    const turnOn = !members.some(m => m.active);
+    const failed = [];
+    for (const m of members) {
+        if (!turnOn) { m.active = false; continue; }
+        if (!m.quads) {
+            setLoading(true, `Loading ${m.label}…`);
+            try { await fetchSourceQuads(m); }
+            catch (e) { failed.push(m.label); console.warn('Load failed for', m.id, e.message); continue; }
+        }
+        m.active = true;
+    }
+    refreshSourceButtons();
+    if (failed.length) showToast(`⚠ Could not load: ${failed.join(', ')}`);
+    await rebuildFromActiveSources(turnOn ? `+ ${g.label}` : `− ${g.label}`);
+}
+
+// Select exactly one ontology (TBox): the other TBoxes are switched off.
+// Clicking the ontology that is already the only one selected switches it
+// off too (useful to look at instances alone). Instance sets are untouched.
+async function selectOntology(id) {
+    const src = sourceRegistry.get(id);
+    if (!src) return;
+    const alreadyOnlyOne = src.active && !allOntologiesMode;
+    allOntologiesMode = false;
+    for (const tid of ONTOLOGY_IDS) {
+        const t = sourceRegistry.get(tid);
+        if (t && tid !== id) t.active = false;
+    }
+    if (alreadyOnlyOne) {
+        src.active = false;
+        refreshSourceButtons();
+        await rebuildFromActiveSources(`− ${src.label}`);
+        return;
+    }
+    src.active = true;
+    refreshSourceButtons();
+    if (!src.quads) {
+        setLoading(true, `Loading ${src.label}…`);
+        try {
+            await fetchSourceQuads(src);
+        } catch (e) {
+            src.active = false;
+            refreshSourceButtons();
+            setLoading(false);
+            showToast(`⚠ Could not load ${src.label}: ${e.message}`);
+            await rebuildFromActiveSources();
+            return;
+        }
+    }
+    await rebuildFromActiveSources(src.label);
+}
+
+// Turn on all 4 ontologies at once (clicking again switches them all off).
+async function selectAllOntologies(forceOn = false) {
+    const turnOn = forceOn || !allOntologiesMode;
+    const failed = [];
+    if (turnOn) {
+        allOntologiesMode = true;
+        for (const tid of ONTOLOGY_IDS) {
+            const t = sourceRegistry.get(tid);
+            if (!t) continue;
+            if (!t.quads) {
+                setLoading(true, `Loading ${t.label}…`);
+                try { await fetchSourceQuads(t); }
+                catch (e) { failed.push(t.label); console.warn('Load failed for', tid, e.message); t.active = false; continue; }
+            }
+            t.active = true;
+        }
+    } else {
+        allOntologiesMode = false;
+        for (const tid of ONTOLOGY_IDS) {
+            const t = sourceRegistry.get(tid);
+            if (t) t.active = false;
+        }
+    }
+    refreshSourceButtons();
+    if (failed.length) showToast(`⚠ Could not load: ${failed.join(', ')}`);
+    await rebuildFromActiveSources(turnOn ? 'All ontologies' : 'Ontologies off');
+}
+
+// Fetch (+ owl:imports) and cache the quads for one source.
+// Tries the remote URL first and falls back to a repo-relative path.
+async function fetchSourceQuads(src) {
+    if (src.quads) return src.quads;
+    if (src.pending) return src.pending;
+
+    src.status = 'loading';
+    refreshSourceButtons();
+
+    src.pending = (async () => {
+        const candidates = [src.url, src.fallback].filter(Boolean);
+        let lastErr = null;
+        let loadedStore = null;
+        let loadedProvenance = null;
+        let loadedOrigin = null;
+        for (const candidate of candidates) {
+            const store = new N3.Store();
+            const provenance = [];   // [{ url, quads, depth }] — depth 0 = own file, >0 = owl:imports
+            try {
+                await loadTTLWithImports(candidate, store, new Set(), 0, provenance);
+                if (store.size > 0) {
+                    loadedStore = store; loadedProvenance = provenance; loadedOrigin = candidate;
+                    lastErr = null; break;
+                }
+                lastErr = new Error('Empty ontology at ' + candidate);
+            } catch (e) {
+                lastErr = e;
+            }
+        }
+        if (!loadedStore) throw lastErr || new Error('Could not load ' + src.label);
+        src.quads      = loadedStore.getQuads(null, null, null, null);
+        src.provenance = loadedProvenance;   // used to tell own file from imported TBox
+        src.origin     = loadedOrigin;
+        src.status     = 'loaded';
+        refreshSourceButtons();
+        return src.quads;
+    })();
+
+    try {
+        return await src.pending;
+    } catch (e) {
+        src.status = 'error';
+        refreshSourceButtons();
+        throw e;
+    } finally {
+        src.pending = null;
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────
+// Instance files: ignore owl:imports
+// ─────────────────────────────────────────────────────────────────
+// Instance (ABox) files owl:import the TBox and other instance files
+// (e.g. hpc-instances-*.ttl import hpc.ttl and hpc-centers.ttl). If we
+// used the whole import closure, switching on "HPC Instances" would also
+// show every HPC Center and the HPC classes, whatever the buttons say.
+// So an ABox source contributes only:
+//   • the triples of its own file (depth 0), and
+//   • from its imports, the triples of the individuals that its own file
+//     references directly (so that e.g. Adastra → CINES keeps its link),
+//     but no classes, properties or unrelated individuals.
+// Classes come only from the ontology buttons, other instance sets only
+// from their own buttons.
+function ownQuads(src) {
+    if (!src.provenance) return src.quads || [];
+    const out = [];
+    for (const p of src.provenance) if (p.depth === 0) out.push(...p.quads);
+    return out;
+}
+
+function effectiveQuads(src, includeSchema = false) {
+    if (src.kind !== 'abox' || !src.provenance) return src.quads || [];
+    const cacheKey = includeSchema ? 'effQuadsSchema' : 'effQuads';
+    if (src[cacheKey]) return src[cacheKey];
+    const own = ownQuads(src);
+    const referenced = new Set();
+    for (const q of own) {
+        if (q.subject.termType === 'NamedNode') referenced.add(q.subject.value);
+        if (q.object.termType  === 'NamedNode') referenced.add(q.object.value);
+    }
+    const imported = [];
+    for (const p of src.provenance) if (p.depth > 0) imported.push(...p.quads);
+    // Imported subjects that are individuals (domain-typed, never a class/property)
+    const individuals = new Set(), notIndividuals = new Set();
+    for (const q of imported) {
+        if (q.predicate.value !== RDF + 'type' || q.subject.termType !== 'NamedNode') continue;
+        if (isDomainInstanceType(q.object.value)) individuals.add(q.subject.value);
+        else if (q.object.value !== OWL + 'NamedIndividual') notIndividuals.add(q.subject.value);
+    }
+    const isIndividual = q => q.subject.termType === 'NamedNode' &&
+        individuals.has(q.subject.value) && !notIndividuals.has(q.subject.value);
+    const kept = imported.filter(q => isIndividual(q)
+        ? referenced.has(q.subject.value)    // referenced individuals only
+        : includeSchema);                    // classes/properties: only for colouring (no ontology on)
+    src[cacheKey] = own.concat(kept);
+    debug(`${src.label}: ${own.length} own triples + ${kept.length} from imports ` +
+          `(${src.quads.length - own.length - kept.length} imported triples ignored, schema=${includeSchema})`);
+    return src[cacheKey];
+}
+
+// Union of all active sources → instance URI → source info
+// (only each file's own triples count, so imports do not create fake "shared" instances)
+function computeInstanceSourceMap(activeSources) {
+    const map = new Map();
+    for (const src of activeSources) {
+        const seen = new Set();
+        for (const q of ownQuads(src)) {
+            if (q.subject.termType !== 'NamedNode') continue;
+            if (q.predicate.value !== RDF + 'type') continue;
+            if (isSystemUri(q.object.value)) continue;
+            if (seen.has(q.subject.value)) continue;
+            seen.add(q.subject.value);
+            if (!map.has(q.subject.value)) map.set(q.subject.value, { ids: new Set(), labels: new Set() });
+            map.get(q.subject.value).ids.add(src.id);
+            map.get(q.subject.value).labels.add(src.label);
+        }
+    }
+    return map;
+}
+
+// ─────────────────────────────────────────────────────────────────
+// Canonical-instance filtering
+// ─────────────────────────────────────────────────────────────────
+// Some ABox files pull the TBox in through owl:imports, so the canonical
+// individuals defined by a TBox (e.g. :SLURM, :Lustre, :Grafana …) end up
+// cached inside the ABox source. When that TBox is switched OFF we must not
+// keep showing those individuals — EXCEPT the ones the active ABox actually
+// uses (directly or through another canonical individual).
+//
+//   "canonical instance" = a named individual defined by a TBox source;
+//   "related"            = referenced directly by a triple in the active
+//                          ABox's own file (so that using :SLURM does not drag
+//                          in every sibling :ResourceManager).
+function quadKey(q) {
+    const g = q.graph ? q.graph.value : '';
+    return q.subject.value + '|' + q.predicate.value + '|' + q.object.value + '|' + g;
+}
+
+function filterCanonicalInstances(mergedStore, activeSources) {
+    // Canonical URIs (individuals defined inside an ontology file, e.g.
+    // :Zabbix, :LiquidCooling in hpc.ttl) are filtered:
+    //   • from TBox sources that are OFF — always;
+    //   • from TBox sources that are ON — only while an instance set is
+    //     active, so that viewing e.g. HPC Centers shows just the canonical
+    //     individuals the centres actually use. With no instance set on,
+    //     the ontology is shown complete, individuals included.
+    const hasAbox = activeSources.some(s => s.kind !== 'tbox');
+    const offTbox = [...sourceRegistry.values()]
+        .filter(s => s.kind === 'tbox' && s.quads && (!s.active || hasAbox));
+    if (!offTbox.length) return;
+
+    const canonicalURIs = new Set();
+    const nonInstanceURIs = new Set();
+    for (const src of offTbox) {
+        for (const q of src.quads) {
+            if (q.predicate.value !== RDF + 'type') continue;
+            if (q.subject.termType !== 'NamedNode') continue;
+            if (isDomainInstanceType(q.object.value)) canonicalURIs.add(q.subject.value);
+            else                                      nonInstanceURIs.add(q.subject.value);
+        }
+    }
+    for (const u of nonInstanceURIs) canonicalURIs.delete(u);
+    if (!canonicalURIs.size) return;
+
+    // ABox "own" content: depth-0 quads of the active, non-TBox sources.
+    // Custom uploads have no provenance — treat their whole store as own so a
+    // user-provided ABox can never lose the canonicals it references.
+    const aboxOwnQuads = [];
+    for (const src of activeSources) {
+        if (src.kind === 'tbox') continue;
+        if (src.provenance) {
+            for (const p of src.provenance) if (p.depth === 0) aboxOwnQuads.push(...p.quads);
+        } else if (src.quads) {
+            aboxOwnQuads.push(...src.quads);
+        }
+    }
+    const aboxOwnSet = new Set(aboxOwnQuads.map(quadKey));
+
+    // Keep canonical URIs that the ABox references directly (subject or
+    // object of one of its own triples).  No transitive walk: using :Lustre
+    // must not drag in every canonical individual that happens to link to it.
+    const keep = new Set();
+    for (const q of aboxOwnQuads) {
+        for (const t of [q.subject, q.object]) {
+            if (t.termType === 'NamedNode' && canonicalURIs.has(t.value)) keep.add(t.value);
+        }
+    }
+
+    // Remove every off-TBox canonical instance that is NOT directly used.
+    const doomed = [];
+    for (const q of mergedStore.getQuads(null, null, null, null)) {
+        if (q.subject.termType !== 'NamedNode') continue;
+        if (!canonicalURIs.has(q.subject.value)) continue;
+        if (keep.has(q.subject.value)) continue;
+        if (aboxOwnSet.has(quadKey(q))) continue;   // never delete ABox's own triples
+        doomed.push(q);
+    }
+    for (const q of doomed) mergedStore.removeQuad(q);
+    if (doomed.length) {
+        debug(`canonical-instance filter: removed ${doomed.length} triples ` +
+              `(${canonicalURIs.size - keep.size} unrelated canonical individuals hidden)`);
+    }
+}
+
+// Rebuild the whole graph from the union of active sources.
+// Rebuilds are serialized so that rapid toggling or the initial preload
+// can never leave a stale graph on screen.
+let rebuildChain = Promise.resolve();
+function rebuildFromActiveSources(sourceName) {
+    rebuildChain = rebuildChain
+        .catch(() => {})
+        .then(() => doRebuildFromActiveSources(sourceName));
+    return rebuildChain;
+}
+
+async function doRebuildFromActiveSources(sourceName) {
+    const activeSources = [...sourceRegistry.values()].filter(s => s.active && s.quads);
+
+    if (activeSources.length === 0) {
+        if (cy) { cy.destroy(); cy = null; }
+        parsedData = null;
+        instanceSourceMap = new Map();
+        document.getElementById('statsArea').innerHTML = '';
+        document.getElementById('welcome').style.display = 'flex';
+        document.getElementById('toolbar').style.display = 'none';
+        document.getElementById('viewPanel').style.display = 'none';
+        document.getElementById('legend').style.display  = 'none';
+        setStatus('No sources active — click a TBox/ABox button to load data.');
+        return;
+    }
+
+    // Merge (N3.Store de-duplicates identical triples automatically)
+    const store = new N3.Store();
+    // No ontology on → instance-only view: keep the classes the instance files
+    // import so instances can be coloured by class (classes are not drawn,
+    // only the class bubbles they point to, as in ABox-only mode).
+    schemaActive = activeSources.some(s => s.kind !== 'abox');
+    for (const src of activeSources) store.addQuads(effectiveQuads(src, !schemaActive));
+
+    // If a TBox is OFF, drop the canonical individuals it defines unless the
+    // active ABox actually uses them (imports may have bundled them in).
+    filterCanonicalInstances(store, activeSources);
+
+    instanceSourceMap = computeInstanceSourceMap(activeSources);
+
+    const name = sourceName || activeSources.map(s => s.label).join(' + ');
+    await processStore(store, name);
+}
+
+// Toggle one source on/off without touching the others (non-disjoint).
+async function toggleSource(id) {
+    const src = sourceRegistry.get(id);
+    if (!src) return;
+
+    if (!src.active && !src.quads) {
+        src.active = true;
+        refreshSourceButtons();
+        setLoading(true, `Loading ${src.label}…`);
+        try {
+            await fetchSourceQuads(src);
+        } catch (e) {
+            src.active = false;
+            refreshSourceButtons();
+            setLoading(false);
+            showToast(`⚠ Could not load ${src.label}: ${e.message}`);
+            return;
+        }
+    } else {
+        src.active = !src.active;
+        refreshSourceButtons();
+    }
+
+    await rebuildFromActiveSources(src.active ? `+ ${src.label}` : `− ${src.label}`);
+}
+
+// Register an arbitrary quads source (used by the file uploader).
+function registerQuadsSource(id, label, quads, kind = 'custom', provenance = null) {
+    sourceRegistry.set(id, { id, url: null, fallback: null, label, kind, quads, provenance, active: true, status: 'loaded' });
+    refreshSourceButtons();
+}
+
+// Add/activate an arbitrary URL source (used by the URL bar).
+async function activateUrlSource(url) {
+    const id = 'url:' + url;
+    if (!sourceRegistry.has(id)) {
+        sourceRegistry.set(id, {
+            id, url, fallback: null, label: url.split('/').pop() || url, kind: 'custom',
+            quads: null, active: false, status: 'idle'
+        });
+    }
+    const src = sourceRegistry.get(id);
+    if (!src.active) await toggleSource(id);
+    else            await rebuildFromActiveSources(src.label);
+}
+
+// ── Wire up preset buttons ────────────────────────────────────
+registerPresetSources();
+
+// Ontology (TBox) buttons are mutually exclusive; instance (ABox) buttons
+// stay cumulative toggles.
+document.querySelectorAll('#presetBar .preset-btn[data-preset]').forEach(btn => {
+    const id = btn.dataset.preset;
+    if (ONTOLOGY_IDS.includes(id))  btn.addEventListener('click', () => selectOntology(id));
+    else if (INSTANCE_GROUPS[id])   btn.addEventListener('click', () => toggleInstanceGroup(id));
+    else                            btn.addEventListener('click', () => toggleSource(id));
+});
+
+const btnAllOnto = document.getElementById('btnAllOntologies');
+if (btnAllOnto) btnAllOnto.addEventListener('click', () => selectAllOntologies());
 
 document.getElementById('ttlUrl').addEventListener('keydown', e => {
     if (e.key === 'Enter') document.getElementById('btnLoad').click();
 });
 
 // ── AUTOMATIC INITIAL LOAD ────────────────────────────────────
-// Trigger the upload immediately when the DOM content has loaded
-document.addEventListener("DOMContentLoaded", () => {
-    const btnLoad = document.getElementById("btnLoad");
-    const ttlUrlInput = document.getElementById("ttlUrl");
-
-    // Check if there is an initial default URL present
-    if (ttlUrlInput && ttlUrlInput.value.trim() !== "") {
-        // A 150ms delay guarantees that Cytoscape containers and styles 
-        // are initialized before the network requests begin.
-        setTimeout(() => {
-            if (btnLoad) {
-                console.log("Auto-loading ontology from:", ttlUrlInput.value);
-                btnLoad.click();
-            }
-        }, 150);
-    }
+// Open on "All ontologies" (the 4 TBoxes) so the class graph shows first.
+document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => selectAllOntologies(true), 150);
 });
 document.getElementById('fileInput').addEventListener('change', e => {
     const f = e.target.files[0];
@@ -2387,36 +3203,111 @@ document.getElementById('btnInstances').addEventListener('click', function() {
 });
 
 
-document.getElementById('searchInput').addEventListener('input', function() {
-    if (!cy) return;
-    const q = this.value.trim().toLowerCase();
+// ─────────────────────────────────────────────────────────────────
+// SEARCH — runs over ALL loaded TBox + ABox sources as one graph
+// ─────────────────────────────────────────────────────────────────
+function hideSearchResults() {
+    const box = document.getElementById('searchResults');
+    if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+}
 
-    if (!q) {
-        // Importante: removemos ambas clases para volver al estado original
-        cy.elements().removeClass('hl dim'); 
+function renderSearchResults(matches, q) {
+    const box = document.getElementById('searchResults');
+    if (!box) return;
+
+    if (!matches.length) {
+        box.innerHTML = `<div class="sr-empty">No match for “${esc(q)}”.</div>`;
+        box.style.display = 'block';
         return;
     }
 
-    cy.batch(() => {
-        // 1. Empezamos de cero: todos dimmed
-        cy.elements().addClass('dim').removeClass('hl');
-        
-        // 2. Filtramos los que coinciden
-        const matches = cy.nodes().filter(n => {
-            const label = (n.data('label') || "").toLowerCase();
-            const id = n.id().toLowerCase();
-            return label.includes(q) || id.includes(q);
-        });
+    // Instances first, then classes, then datatypes — all searched together.
+    const rank = n => ({ instance: 0, class: 1, importedConcept: 2, datatype: 3 }[n.data('type')] ?? 9);
+    const sorted = [...matches].sort((a, b) => rank(a) - rank(b) ||
+        String(a.data('label')).localeCompare(String(b.data('label'))));
 
+    const shown = sorted.slice(0, 60);
+    const instCount = sorted.filter(n => n.data('type') === 'instance').length;
+
+    let html = `<div class="sr-header">${sorted.length} result(s)` +
+        (instCount ? ` · ${instCount} instance(s)` : '') + `</div>`;
+
+    for (const n of shown) {
+        const dot = n.data('nodeColor') || (n.data('type') === 'instance' ? '#ec4899' : '#94a3b8');
+        const shared = n.data('isShared') ? ' <span title="Same instance in multiple sources" style="color:#f59e0b">★</span>' : '';
+        html += `<div class="sr-item" data-nid="${esc(n.id())}">
+            <span class="sr-dot" style="background:${dot}"></span>
+            <span>${esc(n.data('label') || n.id())}${shared}</span>
+            <span class="sr-kind">${esc(n.data('type') || '')}</span>
+        </div>`;
+    }
+    if (sorted.length > shown.length) {
+        html += `<div class="sr-empty">…and ${sorted.length - shown.length} more</div>`;
+    }
+
+    box.innerHTML = html;
+    box.style.display = 'block';
+
+    box.querySelectorAll('.sr-item[data-nid]').forEach(el => {
+        el.addEventListener('click', () => {
+            focusNode(el.dataset.nid);
+            hideSearchResults();
+        });
+    });
+}
+
+function runSearch(q) {
+    if (!cy) return [];
+    return cy.nodes().filter(n => {
+        const label = (n.data('label') || '').toLowerCase();
+        const id    = n.id().toLowerCase();
+        const attrs = (n.data('attributes') || []).map(a => String(a.value).toLowerCase()).join(' ');
+        return label.includes(q) || id.includes(q) || attrs.includes(q);
+    });
+}
+
+document.getElementById('searchInput').addEventListener('input', function() {
+    const q = this.value.trim().toLowerCase();
+
+    if (!cy) return;
+
+    if (!q) {
+        cy.elements().removeClass('hl dim');
+        hideSearchResults();
+        return;
+    }
+
+    const matches = runSearch(q);
+
+    cy.batch(() => {
+        cy.elements().addClass('dim').removeClass('hl');
         if (matches.length > 0) {
-            // 3. A los que coinciden y su vecindario les quitamos 'dim' y ponemos 'hl'
             const neighborhood = matches.neighborhood().add(matches);
             neighborhood.removeClass('dim').addClass('hl');
-            
-            // 4. Aseguramos que las líneas conectadas también se vean
             matches.connectedEdges(':visible').removeClass('dim').addClass('hl');
         }
     });
+
+    renderSearchResults(matches, q);
+});
+
+document.getElementById('searchInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && cy) {
+        const q = this.value.trim().toLowerCase();
+        const matches = runSearch(q);
+        if (matches.length) {
+            const inst = matches.filter(n => n.data('type') === 'instance');
+            focusNode((inst[0] || matches[0]).id());
+            hideSearchResults();
+        }
+    } else if (e.key === 'Escape') {
+        hideSearchResults();
+    }
+});
+
+// Close the dropdown when clicking outside the search area
+document.addEventListener('click', e => {
+    if (!e.target.closest('.search-wrap')) hideSearchResults();
 });
 
 
@@ -2530,7 +3421,7 @@ document.getElementById('importedModalClose').addEventListener('click', () => {
 document.getElementById('importedClear').addEventListener('click', () => {
     clearImportedConcepts();
     document.getElementById('importedModal').style.display = 'none';
-    document.getElementById('btnImportedConcepts').classList.remove('on-gold');
+    document.getElementById('btnImportedConcepts')?.classList.remove('on-gold');
     importedConceptsActive = false;
 });
 
@@ -2542,11 +3433,11 @@ document.getElementById('importedLoad').addEventListener('click', async () => {
     document.getElementById('importedStatus').textContent = 'Loading…';
     await loadAndShowImportedConcepts(urls);
     document.getElementById('importedModal').style.display = 'none';
-    document.getElementById('btnImportedConcepts').classList.add('on-gold');
+    document.getElementById('btnImportedConcepts')?.classList.add('on-gold');
     importedConceptsActive = true;
 });
 
-document.getElementById('btnImportedConcepts').addEventListener('click', () => {
+document.getElementById('btnImportedConcepts')?.addEventListener('click', () => {
     if (!parsedData) { showToast('Load an ontology first.'); return; }
     openImportedModal();
 });
@@ -2801,6 +3692,201 @@ document.getElementById('btnCenter').addEventListener('click', () => {
         cy.animate({ fit: { padding: 40 } }, { duration: 300 });
     }
 });
+
+// ─────────────────────────────────────────────────────────────────
+// Help modal (EN / FR)
+// ─────────────────────────────────────────────────────────────────
+const HELP_CONTENT = {
+    en: {
+        title: '❓ Navigation guide',
+        subtitle: 'Click "❓ Help" anytime to reopen this window.',
+        body: `
+            <div class="help-section-title">📦 TBox vs ABox</div>
+            <p class="help-p">
+                <strong>TBox</strong> ("Terminological Box") = the ontology's <strong>classes</strong>
+                (e.g. <em>Supercomputer</em>, <em>Partition</em>) and their <code>subClassOf</code> / property
+                relations. It is the "schema" / vocabulary.
+            </p>
+            <p class="help-p">
+                <strong>ABox</strong> ("Assertional Box") = the concrete <strong>instances</strong>
+                (e.g. the center <em>CINES</em>, the system <em>Adastra</em>) and their relations to each other.
+                It is the actual "data".
+            </p>
+
+            <div class="help-section-title">🎛️ Loading sources (top bar)</div>
+            <p class="help-p">The bar under the header lists every loadable source in two groups:</p>
+            <ul class="help-ul">
+                <li><strong>Ontologies (TBox)</strong> — <em>AaaS</em>, <em>HPC</em>, <em>PIE</em>, <em>Workflow</em>: the class / property schemas.
+                    They are <strong>mutually exclusive</strong>: selecting one deselects the others.
+                    <strong>All ontologies</strong> shows the 4 together.</li>
+                <li><strong>Instances (ABox)</strong> — <em>HPC Centers</em>, <em>HPC Instances</em>, <em>Workflow Instances</em>: the instance data.
+                    These are <strong>cumulative</strong> and combine with the selected ontology.</li>
+            </ul>
+            <p class="help-p help-note">
+                The graph is rebuilt from the <strong>union</strong> of the selected ontology (or all of them) and the
+                active instance sets. The viewer opens on <strong>All ontologies</strong>.
+                The view toggles (ABox, TBox, subClassOf, properties) are in the panel at the bottom-left of the graph.
+            </p>
+
+            <div class="help-section-title">★ Shared instances</div>
+            <p class="help-p">
+                When the <strong>same instance IRI</strong> appears in more than one active source it is merged into a
+                single node and marked with a <strong>gold double border</strong> and a ★. Its details panel lists
+                <em>"Shared instance — found in N sources"</em>, and the status bar shows a <em>★ shared</em> counter.
+            </p>
+
+            <div class="help-section-title">🔍 Search</div>
+            <p class="help-p">
+                The search box works over the <strong>whole merged graph</strong> (all TBoxes + all ABoxes at once).
+                Matches are highlighted and listed in a clickable drop-down — instances first. Press
+                <kbd>Enter</kbd> to focus the first result, <kbd>Esc</kbd> to close the list.
+            </p>
+
+            <div class="help-section-title">🧰 Toolbar</div>
+            <ul class="help-ul">
+                <li><strong>Layout</strong> — re-run the layout (force-directed, hierarchical, circle, grid…).</li>
+                <li><strong>ABox (Instances)</strong> — show/hide instances and their links.</li>
+                <li><strong>TBox (Classes)</strong> — show/hide the class schema.</li>
+                <li><strong>subClassOf</strong> — show/hide subclass edges.</li>
+                <li><strong>Object Properties</strong> / <strong>Datatype Props</strong> — show/hide those edge types.</li>
+                <li><strong>⊞ Fit</strong> — fit the graph to the screen. <strong>↺ Reset</strong> — clear the selection and refit.</li>
+            </ul>
+
+            <div class="help-section-title">🖱️ Interacting with the graph</div>
+            <ul class="help-ul">
+                <li>Click a <strong>node</strong> to highlight it plus its direct neighbours and show its details on the right.</li>
+                <li>Click the <strong>background</strong> to reset the highlighting.</li>
+                <li>Use the <strong>URL / 📂 File</strong> controls to load any extra ontology <em>additively</em>
+                    (it never replaces what is already loaded).</li>
+            </ul>
+
+            <div class="help-section-title">🎨 Legend (bottom of screen)</div>
+            <p class="help-p help-note">
+                The legend explains colours and line styles: subClassOf, Object Property, Datatype Property,
+                rdf:type, Instance, Shared instance, Datatype and Imported Concept.
+            </p>`
+    },
+
+    fr: {
+        title: '❓ Guide de navigation',
+        subtitle: 'Cliquez sur "❓ Help" à tout moment pour rouvrir cette fenêtre.',
+        body: `
+            <div class="help-section-title">📦 TBox vs ABox</div>
+            <p class="help-p">
+                <strong>TBox</strong> ("Terminological Box") = les <strong>classes</strong> de l'ontologie
+                (p.ex. <em>Supercomputer</em>, <em>Partition</em>) et leurs relations <code>subClassOf</code> /
+                de propriétés. C'est le "schéma" / vocabulaire.
+            </p>
+            <p class="help-p">
+                <strong>ABox</strong> ("Assertional Box") = les <strong>instances</strong> concrètes
+                (p.ex. le centre <em>CINES</em>, le système <em>Adastra</em>) et leurs relations entre elles.
+                C'est la "donnée" réelle.
+            </p>
+
+            <div class="help-section-title">🎛️ Chargement des sources (barre du haut)</div>
+            <p class="help-p">La barre sous l'en-tête liste toutes les sources chargeables en deux groupes :</p>
+            <ul class="help-ul">
+                <li><strong>Ontologies (TBox)</strong> — <em>AaaS</em>, <em>HPC</em>, <em>PIE</em>, <em>Workflow</em> : les schémas de classes / propriétés.
+                    Ils sont <strong>mutuellement exclusifs</strong> : en choisir un désélectionne les autres.
+                    <strong>All ontologies</strong> affiche les 4 ensemble.</li>
+                <li><strong>Instances (ABox)</strong> — <em>HPC Centers</em>, <em>HPC Instances</em>, <em>Workflow Instances</em> : les données d'instances.
+                    Elles sont <strong>cumulatives</strong> et se combinent avec l'ontologie choisie.</li>
+            </ul>
+            <p class="help-p help-note">
+                Le graphe est reconstruit à partir de l'<strong>union</strong> de l'ontologie choisie (ou de toutes) et des
+                jeux d'instances actifs. Le visualiseur s'ouvre sur <strong>All ontologies</strong>.
+                Les boutons de vue (ABox, TBox, subClassOf, propriétés) sont dans le panneau en bas à gauche du graphe.
+            </p>
+
+            <div class="help-section-title">★ Instances partagées</div>
+            <p class="help-p">
+                Lorsque le <strong>même IRI d'instance</strong> apparaît dans plus d'une source active, il est fusionné en
+                un seul nœud et marqué d'une <strong>double bordure dorée</strong> et d'un ★. Son panneau de détails indique
+                <em>« Shared instance — found in N sources »</em>, et la barre d'état affiche un compteur <em>★ shared</em>.
+            </p>
+
+            <div class="help-section-title">🔍 Recherche</div>
+            <p class="help-p">
+                Le champ de recherche couvre <strong>tout le graphe fusionné</strong> (toutes les TBox + tous les ABox à la
+                fois). Les correspondances sont surlignées et listées dans un menu déroulant cliquable — instances en
+                premier. Appuyez sur <kbd>Entrée</kbd> pour cibler le premier résultat, <kbd>Échap</kbd> pour fermer la liste.
+            </p>
+
+            <div class="help-section-title">🧰 Barre d'outils</div>
+            <ul class="help-ul">
+                <li><strong>Layout</strong> — relance la disposition (force-directed, hiérarchique, cercle, grille…).</li>
+                <li><strong>ABox (Instances)</strong> — affiche/masque les instances et leurs liens.</li>
+                <li><strong>TBox (Classes)</strong> — affiche/masque le schéma des classes.</li>
+                <li><strong>subClassOf</strong> — affiche/masque les arcs de sous-classe.</li>
+                <li><strong>Object Properties</strong> / <strong>Datatype Props</strong> — affiche/masque ces types d'arcs.</li>
+                <li><strong>⊞ Fit</strong> — adapte le graphe à l'écran. <strong>↺ Reset</strong> — efface la sélection et réajuste la vue.</li>
+            </ul>
+
+            <div class="help-section-title">🖱️ Interaction avec le graphe</div>
+            <ul class="help-ul">
+                <li>Cliquer sur un <strong>nœud</strong> le met en évidence avec ses voisins directs et affiche ses détails à droite.</li>
+                <li>Cliquer sur le <strong>fond</strong> réinitialise la mise en évidence.</li>
+                <li>Le <strong>URL / 📂 File</strong> permet de charger une ontologie supplémentaire de façon <em>additive</em>
+                    (cela ne remplace jamais ce qui est déjà chargé).</li>
+            </ul>
+
+            <div class="help-section-title">🎨 Légende (bas de l'écran)</div>
+            <p class="help-p help-note">
+                La légende explique les couleurs et styles de trait : subClassOf, Object Property, Datatype Property,
+                rdf:type, Instance, Shared instance, Datatype et Imported Concept.
+            </p>`
+    }
+};
+
+let currentHelpLang = 'en';
+
+function renderHelpContent(lang) {
+    const c = HELP_CONTENT[lang] || HELP_CONTENT.en;
+    currentHelpLang = lang;
+    document.getElementById('helpTitle').textContent    = c.title;
+    document.getElementById('helpSubtitle').textContent  = c.subtitle;
+    document.getElementById('helpContentBody').innerHTML = c.body;
+
+    document.querySelectorAll('.help-lang-btn').forEach(b => {
+        const active = b.dataset.lang === lang;
+        b.style.background = active ? '#7c3aed' : '#f5f3ff';
+        b.style.color      = active ? '#ffffff' : '#5b21b6';
+    });
+}
+
+function openHelpModal() {
+    renderHelpContent(currentHelpLang);
+    document.getElementById('helpModal').style.display = 'flex';
+}
+function closeHelpModal() { document.getElementById('helpModal').style.display = 'none'; }
+
+document.getElementById('btnHelp').addEventListener('click', openHelpModal);
+document.getElementById('helpModalClose').addEventListener('click', closeHelpModal);
+document.getElementById('helpModal').addEventListener('click', (evt) => {
+    if (evt.target.id === 'helpModal') closeHelpModal(); // click on the dark backdrop
+});
+document.addEventListener('keydown', (evt) => {
+    if (evt.key === 'Escape') closeHelpModal();
+});
+document.querySelectorAll('.help-lang-btn').forEach(btn => {
+    btn.style.cssText = 'background:#f5f3ff;color:#5b21b6;border:1px solid #ddd6fe;border-radius:5px;' +
+        'padding:3px 9px;font-size:0.72rem;font-weight:700;cursor:pointer;';
+    btn.addEventListener('click', () => renderHelpContent(btn.dataset.lang));
+});
+
+// Minimal styles used by the help modal body sections
+(function injectHelpStyles() {
+    const style = document.createElement('style');
+    style.textContent = `
+        .help-section-title { font-weight:700; color:#7c3aed; margin:14px 0 4px; }
+        .help-p  { margin:0 0 6px; }
+        .help-ul { margin:0 0 10px; padding-left:18px; }
+        .help-note { margin:0 0 10px; color:#64748b; font-size:0.78rem; }
+        #helpContentBody kbd { background:#f1f5f9; border:1px solid #cbd5e1; border-radius:4px;
+            padding:0 4px; font-size:0.75rem; font-family:ui-monospace, monospace; }
+    `;
+    document.head.appendChild(style);
+})();
 </script>
 </body>
 </html>
