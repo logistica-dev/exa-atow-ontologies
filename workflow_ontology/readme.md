@@ -210,7 +210,10 @@ The ontology includes conceptual modules for:
 
 ### Ontology Overview Diagram
 
-![Exa-AToW Workflow Ontology Flowchart](exaatow_workflow_ontology_full.svg)
+[![Exa-AToW Workflow Ontology Flowchart](exaatow_workflow_ontology_full.svg)](https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/main/workflow_ontology/exaatow_workflow_ontology_full.svg)
+
+🔍 **[Open the diagram full size](https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/main/workflow_ontology/exaatow_workflow_ontology_full.svg)** (SVG: zoom with Ctrl/Cmd + without losing quality)
+
 
 ---
 
