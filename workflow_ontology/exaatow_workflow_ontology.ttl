@@ -38,26 +38,22 @@
 #   scientific intent, infrastructure, FAIR metadata.
 #
 #   HPC: this ontology links directly to the Exa-AToW HPC ontology
-#   (https://w3id.org/Exa-AToW/hpc#) in Part E.2, in the run layer: where a
+#   (https://w3id.org/Exa-AToW/hpc#) in the run layer: where a
 #   run executed (supercomputer, partition, node type), which installed
 #   software versions it loaded, and where its outputs were stored.
-#   The HPC ontology is NOT imported: the hpc: terms used are only declared
-#   (Section 2), so loading exato-wf does not load the HPC ontology. Data that
+#   The HPC ontology is NOT imported: the hpc: terms used are only declared,
+#   so loading exato-wf does not load the HPC ontology. Data that
 #   describes HPC machines or runs should also load / import
 #   https://w3id.org/Exa-AToW/hpc/hpc.ttl; the terms then connect by IRI.
 #
 #  -------------------------------------------------------------------------
-#  MODELLING CONVENTIONS
+#  Notes
 #  -------------------------------------------------------------------------
 #
-#  C1. Plan vs run. A WorkflowStep never "produces" a file. A ProcessRun
+#  - Plan vs run. A WorkflowStep never "produces" a file. A ProcessRun
 #      (a StepRun or Job) does. Link a run to its plan with exato-wf:isRunOf.
 #
-#  C2. Order. RDF triples are unordered. Every ordered thing (command tokens,
-#      scatter dimensions, multiple link sources, array elements) carries an
-#      explicit exato-wf:sequenceIndex (0-based).
-#
-#  C3. Templated values. Fields that may contain an expression in the source
+#  - Templated values. Fields that may contain an expression in the source
 #      language (e.g. CWL "$(inputs.x)") are stored as xsd:string. Their
 #      syntax is identified by exato-wf:defaultExpressionLanguage on the
 #      enclosing Process. Fields whose *whole* value is code (conditions,
@@ -65,7 +61,7 @@
 #      objects with an explicit language, so translators can detect
 #      non-portable code.
 #
-#  C4. Parameter <-> data binding in a run uses the standard PROV qualified
+#  - Parameter <-> data binding in a run uses the standard PROV qualified
 #      pattern; the Parameter plays the prov:Role:
 #
 #        :run1  prov:qualifiedUsage [ a prov:Usage ;
@@ -76,56 +72,6 @@
 #
 #      The unqualified shortcuts exato-wf:consumes / exato-wf:produces
 #      SHOULD also be asserted, so simple queries work.
-#
-#  C5. Never redefine domains/ranges of external properties (PROV, wfdesc,
-#      wfprov, PAV, DCTerms). Specialise them with local subproperties.
-#
-#  C6. Units. Resource quantities use one canonical unit per ResourceKind
-#      (see exato-wf:canonicalUnit): MiB for memory/disk, seconds for
-#      time, count for cores/GPUs/nodes/processes, joules for energy.
-#
-#  -------------------------------------------------------------------------
-#  CHANGELOG 0.1 -> 0.2.0  (breaking changes are marked [B])
-#  -------------------------------------------------------------------------
-#  [B] WorkflowStep is no longer a prov:Activity. It is a plan element.
-#      Executions are ProcessRun / WorkflowRun / StepRun / Job.
-#  [B] consumes / produces / wasGeneratedBy now have a ProcessRun as their
-#      subject/object (not a WorkflowStep). v0.1 data using them on steps
-#      will be flagged inconsistent by a reasoner: migrate them to runs.
-#  [B] exato-wf:Execution is deprecated (≡ ProcessRun).
-#  [B] Container and CondaEnvironment are now SoftwareEnvironment
-#      (still ExecutionEnvironment) and ExecutionRequirement.
-#  [B] requiresPackage now ranges over SoftwarePackage (was SoftwareTool).
-#      Domain widened from CondaEnvironment to SoftwareEnvironment.
-#  [B] fileSize range is xsd:long (was xsd:decimal).
-#      Ontology IRI is .../exato-wf.ttl (no '#'). The term namespace is
-#      unchanged: https://w3id.org/Exa-AToW/exato-wf.ttl#
-#      Fixed broken HPC link: v0.1 referenced exato-hpc:HardwareModel in a
-#      namespace that does not exist. The ontology now references the Exa-AToW
-#      HPC ontology (hpc: https://w3id.org/Exa-AToW/hpc#) directly, without
-#      importing it (Part E.2, run layer only: ranOnSupercomputer,
-#      ranInPartition, ranOnNodeType, loadedSoftwareVersion, storedOn).
-#      Removed the redeclaration of wfdesc:hasSubProcess, pav:authoredBy,
-#      pav:createdOn, prov:startedAtTime, prov:endedAtTime (ontology
-#      hijacking). Use exato-wf:authoredBy / exato-wf:createdOn and the
-#      PROV time properties as-is.
-#      connectsTo is no longer a subproperty of wfdesc:hasDataLink. It is
-#      a shortcut derived (property chain) from reified exato-wf:DataLink.
-#      isPartOfWorkflow is no longer transitive. hasStep is now a
-#      subproperty of wfdesc:hasSubProcess (correct direction).
-#      DataArtifact no longer subclasses emmo:Datum (unresolved IRI, heavy
-#      commitment). EMMO alignment belongs in a separate alignment module.
-#      Workflow rdfs:comment fixed (was a copy of WorkflowStep's).
-#      wasDerivedFrom is now a subproperty of prov:wasDerivedFrom.
-#      ExecutionStatus gains SkippedStatus (conditional steps not run).
-#      Suter-style property links may describe a Workflow OR a WorkflowEngine.
-#      NEW: Process, Tool, CommandLineTool, ExpressionTool,
-#      AbstractOperation, StepInput/StepOutput, DataLink, DataType system,
-#      Expression, CommandLineBinding, OutputCollection, SecondaryFileSpec,
-#      ParallelismSpec, Condition, ExecutionRequirement family,
-#      ResourceRequest/ResourceQuantity/ResourceKind, WorkflowLanguage,
-#      EngineCapability, run layer (ProcessRun, StepRun, Job,
-#      ResourceMeasurement), Artifact subclasses, deprecated-term mappings.
 #
 ###############################################################################
 
@@ -171,10 +117,8 @@
     Alignée avec PROV-O, wfdesc/wfprov et PAV. Les constructions spécifiques à un
     WMS sont dans des modules d'adaptation (par ex. exato-wf-cwl)."""@fr .
 
-# NOTE on imports: wfdesc / wfprov are referenced but NOT imported, because
-# their published import chain (rawgit.com) is broken. Section 2 declares the
-# external terms we reference, without adding any axioms to them.
-
+# NOTE on imports: wfdesc / wfprov are referenced but NOT imported (their published 
+# import chain is broken). 
 
 #################################################################
 #    1. Annotation properties
@@ -2103,6 +2047,9 @@ exato-wf:engineDescription rdf:type owl:DatatypeProperty ;
 
 # ===== J.8 Runs =====
 # Timing: use prov:startedAtTime and prov:endedAtTime directly on ProcessRun.
+#
+# To be checked: the new Exa-AToW Job ontology (in preparation Dec 2026).
+#
 
 exato-wf:submittedAtTime rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
     rdfs:domain exato-wf:ProcessRun ; rdfs:range xsd:dateTime ;
@@ -2234,7 +2181,7 @@ exato-wf:InputParameter owl:disjointWith exato-wf:OutputParameter .
 ###############################################################################
 ###############################################################################
 ##
-##   PART L — DEPRECATED v0.1 TERMS (kept for backward compatibility)
+##   PART L — Check  old terms with current 0.2.0 version
 ##
 ###############################################################################
 ###############################################################################
@@ -2286,5 +2233,3 @@ exato-wf:commandLine rdf:type owl:DatatypeProperty ;
     rdfs:range xsd:string ;
     rdfs:label "command line (deprecated)"@en ;
     rdfs:comment "Deprecated in 0.2.0: a flat string cannot be translated. Describe the command with CommandToken / CommandLineBinding on the Tool, and record the executed command with exato-wf:renderedCommandLine on the Job."@en .
-
-### End of exato-wf
