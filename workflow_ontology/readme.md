@@ -34,9 +34,9 @@ The core ontology references the Exa-AToW HPC ontology (`hpc:`) without importin
 
 ### Documentation
 
-https://cnherrera.github.io/Exa-AToW_onto/workflow_ontology/index-en.html
+https://cnherrera.github.io/Exa-AToW_onto/workflow_ontology/docs/index-en.html
 
-https://logistica-dev.github.io/exa-atow-ontologies/workflow_ontology/index-en.html
+https://logistica-dev.github.io/exa-atow-ontologies/workflow_ontology/docs/index-en.html
 
 ---
 
