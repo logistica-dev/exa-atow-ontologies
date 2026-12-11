@@ -33,9 +33,10 @@ The ontology is designed to support reproducibility, interoperability, FAIR work
 The core ontology references the Exa-AToW HPC ontology (`hpc:`) without importing it: loading `exato-wf.ttl` does not load the HPC ontology. Data describing HPC machines or runs should also load https://w3id.org/Exa-AToW/hpc/hpc.ttl (which imports hpc-core.ttl).
 
 ### Documentation
-To be updated!
 
 https://cnherrera.github.io/Exa-AToW_onto/workflow_ontology/index-en.html
+
+https://logistica-dev.github.io/exa-atow-ontologies/workflow_ontology/index-en.html
 
 ---
 
@@ -190,9 +191,9 @@ Links to domain ontologies (e.g. EMMO, OSMO, EDAM) are provided through open pro
 Conceptual structure of the Exa-AToW Workflow Ontology illustrating alignments with **PROV-O** and **WF4EVER**.
 
 
-[![Exa-AToW Workflow Ontology Alignement](exaatow_workflow_ontology.svg)](https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/main/workflow_ontology/exaatow_workflow_ontology.svg)
+[![Exa-AToW Workflow Ontology Alignement](docs/img/exaatow_workflow_ontology.svg)](https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/main/workflow_ontology/docs/img/exaatow_workflow_ontology.svg)
 
-🔍 **[Open the diagram full size](https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/main/workflow_ontology/exaatow_workflow_ontology.svg)** (SVG: zoom with Ctrl/Cmd + without losing quality)
+🔍 **[Open the diagram full size](https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/main/workflow_ontology/docs/img/exaatow_workflow_ontology.svg)** (SVG: zoom with Ctrl/Cmd + without losing quality)
 
 
 ---
@@ -214,9 +215,9 @@ The ontology includes conceptual modules for:
 
 ### Ontology Overview Diagram
 
-[![Exa-AToW Workflow Ontology Flowchart](exaatow_workflow_ontology_full.svg)](https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/main/workflow_ontology/exaatow_workflow_ontology_full.svg)
+[![Exa-AToW Workflow Ontology Flowchart](docs/img/exaatow_workflow_ontology_full.svg)](https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/main/workflow_ontology/docs/img/exaatow_workflow_ontology_full.svg)
 
-🔍 **[Open the diagram full size](https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/main/workflow_ontology/exaatow_workflow_ontology_full.svg)** (SVG: zoom with Ctrl/Cmd + without losing quality)
+🔍 **[Open the diagram full size](https://raw.githubusercontent.com/cnherrera/Exa-AToW_onto/main/workflow_ontology/docs/img/exaatow_workflow_ontology_full.svg)** (SVG: zoom with Ctrl/Cmd + without losing quality)
 
 
 ---
