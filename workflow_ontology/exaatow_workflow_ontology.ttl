@@ -97,10 +97,11 @@
 <https://w3id.org/Exa-AToW/exato-wf.ttl> rdf:type owl:Ontology ;
     owl:versionIRI <https://w3id.org/Exa-AToW/exato-wf/0.2.0> ;
     owl:versionInfo "0.2.0" ;
-    owl:priorVersion <https://w3id.org/Exa-AToW/exato-wf.ttl#> ;
     owl:imports <http://www.w3.org/ns/prov-o#> ;
     dct:title "Exa-AToW Workflow Ontology"@en , "Ontologie des flux de travail Exa-AToW"@fr ;
-    dct:modified "2026-11-26"^^xsd:date ;
+    dct:modified "2026-12-11"^^xsd:date ;
+    dct:creator "C. Herrera" , "G. Richet" ;
+    dct:license <https://creativecommons.org/licenses/by/4.0/> ;
     vann:preferredNamespacePrefix "exato-wf" ;
     vann:preferredNamespaceUri "https://w3id.org/Exa-AToW/exato-wf.ttl#" ;
     rdfs:comment """WMS-neutral ontology for describing workflows (plan layer), their
@@ -108,8 +109,8 @@
     workflow design properties, to support reproducibility, FAIR workflows and
     cross-WMS interoperability. Aligns with PROV-O, wfdesc/wfprov (Wf4Ever) and
     PAV. WMS-specific constructs live in adapter modules (e.g. exato-wf-cwl).
-    See the header comment of this file for architecture, conventions and
-    changelog."""@en ,
+    See the header comment of this file for the architecture and modelling
+    notes."""@en ,
     """Ontologie neutre vis-à-vis des WMS pour décrire les workflows (couche plan),
     leurs exécutions et la provenance des données (couche exécution), les
     exigences d'exécution et les propriétés de conception, afin de soutenir la
@@ -132,6 +133,8 @@ skos:exactMatch rdf:type owl:AnnotationProperty .
 skos:closeMatch rdf:type owl:AnnotationProperty .
 dct:title rdf:type owl:AnnotationProperty .
 dct:modified rdf:type owl:AnnotationProperty .
+dct:creator rdf:type owl:AnnotationProperty .
+dct:license rdf:type owl:AnnotationProperty .
 vann:preferredNamespacePrefix rdf:type owl:AnnotationProperty .
 vann:preferredNamespaceUri rdf:type owl:AnnotationProperty .
 
@@ -267,8 +270,8 @@ exato-wf:WorkflowStep rdf:type owl:Class ;
 exato-wf:Parameter rdf:type owl:Class ;
     rdfs:subClassOf wfdesc:Parameter , prov:Role ;
     rdfs:label "Parameter"@en , "Paramètre"@fr ;
-    skos:definition "A named input or output slot of a Process or WorkflowStep. At run time, data artifacts play this parameter as a PROV role (convention C4)."@en ,
-                    "Un emplacement nommé d'entrée ou de sortie d'un Processus ou d'une étape. À l'exécution, les artefacts de données jouent ce paramètre comme rôle PROV (convention C4)."@fr .
+    skos:definition "A named input or output slot of a Process or WorkflowStep. At run time, the data artifact bound to this parameter plays it as a PROV role (prov:qualifiedUsage / prov:qualifiedGeneration with prov:hadRole)."@en ,
+                    "Un emplacement nommé d'entrée ou de sortie d'un Processus ou d'une étape. À l'exécution, l'artefact de données lié à ce paramètre le joue comme rôle PROV (prov:qualifiedUsage / prov:qualifiedGeneration avec prov:hadRole)."@fr .
 
 exato-wf:InputParameter rdf:type owl:Class ;
     rdfs:subClassOf exato-wf:Parameter , wfdesc:Input ;
@@ -649,7 +652,7 @@ exato-wf:EnvironmentVariableSet rdf:type owl:Class ;
 
 exato-wf:EnvironmentVariable rdf:type owl:Class ;
     rdfs:label "Environment variable"@en , "Variable d'environnement"@fr ;
-    skos:definition "A name/value pair. The value may be templated (convention C3)."@en .
+    skos:definition "A name/value pair. The value may contain an expression of the source language (e.g. CWL '$(inputs.x)'), interpreted with the Process's exato-wf:defaultExpressionLanguage."@en .
 
 exato-wf:WorkDirectoryStaging rdf:type owl:Class ;
     rdfs:subClassOf exato-wf:ExecutionRequirement ;
@@ -775,7 +778,7 @@ exato-wf:ProcessRun rdf:type owl:Class ;
     rdfs:label "Process run"@en , "Exécution de processus"@fr ;
     skos:definition "An execution of a Process or WorkflowStep that actually happened (or is happening), with its timing, status, agent, environment, consumed and produced data."@en ,
                     "Une exécution effective d'un Processus ou d'une étape, avec sa chronologie, son statut, son agent, son environnement, les données consommées et produites."@fr ;
-    rdfs:comment "Use prov:startedAtTime / prov:endedAtTime for timing, exato-wf:hasStatus for status, wfprov:wasEnactedBy for the engine, exato-wf:isRunOf for the plan, exato-wf:isPartOfRun for nesting, and the PROV qualified pattern (convention C4) for parameter bindings."@en .
+    rdfs:comment "Use prov:startedAtTime / prov:endedAtTime for timing, exato-wf:hasStatus for status, wfprov:wasEnactedBy for the engine, exato-wf:isRunOf for the plan, exato-wf:isPartOfRun for nesting, and the PROV qualified pattern (prov:qualifiedUsage / prov:qualifiedGeneration with prov:hadRole pointing to the Parameter) for parameter bindings."@en .
 
 exato-wf:WorkflowRun rdf:type owl:Class ;
     rdfs:subClassOf exato-wf:ProcessRun , wfprov:WorkflowRun ;
@@ -861,7 +864,7 @@ exato-wf:DataArtifact rdf:type owl:Class ;
     rdfs:label "Data artifact"@en , "Artefact de données"@fr ;
     skos:definition "A concrete data value (file, directory, scalar, collection) consumed or produced by a ProcessRun."@en ,
                     "Une valeur de données concrète (fichier, répertoire, scalaire, collection) consommée ou produite par une exécution."@fr ;
-    rdfs:comment "Provenance: exato-wf:wasGeneratedBy (-> ProcessRun), exato-wf:wasUsedBy (-> ProcessRun), exato-wf:wasDerivedFrom (-> DataArtifact). Parameter roles via the PROV qualified pattern (convention C4)."@en .
+    rdfs:comment "Provenance: exato-wf:wasGeneratedBy (-> ProcessRun), exato-wf:wasUsedBy (-> ProcessRun), exato-wf:wasDerivedFrom (-> DataArtifact). Parameter roles via the PROV qualified pattern (prov:qualifiedUsage / prov:qualifiedGeneration with prov:hadRole pointing to the Parameter)."@en .
 
 exato-wf:FileArtifact rdf:type owl:Class ;
     rdfs:subClassOf exato-wf:DataArtifact ;
@@ -1390,7 +1393,7 @@ exato-wf:defaultExpressionLanguage rdf:type owl:ObjectProperty ;
     rdfs:domain exato-wf:Process ;
     rdfs:range exato-wf:ExpressionLanguage ;
     rdfs:label "default expression language"@en , "langage d'expression par défaut"@fr ;
-    skos:definition "Language used to interpret templated string fields inside this Process (convention C3). Several values are allowed (e.g. CWL with InlineJavascriptRequirement: ParameterReference and ECMAScript)."@en .
+    skos:definition "Language used to interpret the string fields of this Process that may contain expressions (e.g. CWL '$(inputs.x)'); fields whose whole value is code are exato-wf:Expression objects with their own language. Several values are allowed (e.g. CWL with InlineJavascriptRequirement: ParameterReference and ECMAScript)."@en .
 
 exato-wf:hasExpression rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
     rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( exato-wf:Condition exato-wf:ExpressionTool ) ] ;
@@ -1635,7 +1638,7 @@ exato-wf:consumes rdf:type owl:ObjectProperty ;
     rdfs:domain exato-wf:ProcessRun ;
     rdfs:range exato-wf:DataArtifact ;
     rdfs:label "consumes"@en , "consomme"@fr ;
-    skos:definition "The run used this artifact as input. For the parameter it was bound to, use prov:qualifiedUsage (convention C4)."@en .
+    skos:definition "The run used this artifact as input. To record the parameter it was bound to, also assert prov:qualifiedUsage with prov:hadRole pointing to the Parameter."@en .
 
 exato-wf:wasUsedBy rdf:type owl:ObjectProperty ;
     rdfs:label "was used by"@en , "a été utilisé par"@fr .
@@ -1768,7 +1771,7 @@ exato-wf:localIdentifier rdf:type owl:DatatypeProperty ;
 exato-wf:sequenceIndex rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
     rdfs:range xsd:nonNegativeInteger ;
     rdfs:label "sequence index"@en , "indice de séquence"@fr ;
-    skos:definition "0-based order of an element among its siblings (command tokens, scatter dimensions, DataLinks into the same sink, collection elements). Convention C2."@en .
+    skos:definition "0-based order of an element among its siblings (command tokens, scatter dimensions, DataLinks into the same sink, collection elements). RDF triples are unordered, so every ordered element carries an explicit sequenceIndex."@en .
 
 exato-wf:description rdf:type owl:DatatypeProperty ;
     rdfs:range xsd:string ;
@@ -1898,7 +1901,7 @@ exato-wf:shellQuote rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
 exato-wf:literalValue rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
     rdfs:domain exato-wf:CommandLineBinding ; rdfs:range xsd:string ;
     rdfs:label "literal value"@en , "valeur littérale"@fr ;
-    skos:definition "Fixed (possibly templated, C3) value of an argument binding."@en .
+    skos:definition "Fixed value of an argument binding. It may contain an expression of the source language (e.g. CWL '$(inputs.x)'), interpreted with the Process's exato-wf:defaultExpressionLanguage."@en .
 
 exato-wf:globPattern rdf:type owl:DatatypeProperty ;
     rdfs:domain exato-wf:OutputCollection ; rdfs:range xsd:string ;

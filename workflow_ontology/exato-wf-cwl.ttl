@@ -1,0 +1,581 @@
+###############################################################################
+#
+#  Exa-AToW Workflow Ontology — CWL adapter (exato-wf-cwl) — version 0.2.0
+#
+#  Adapter module that lets Common Workflow Language (CWL v1.0–v1.2) documents
+#  be instantiated as exato-wf knowledge graphs, and regenerated from them.
+#
+#  -------------------------------------------------------------------------
+#  DESIGN RULES FOR THIS ADAPTER
+#  -------------------------------------------------------------------------
+#
+#  R1. Specialise, never duplicate. Every CWL construct that has a WMS-neutral
+#      meaning is a subclass / subproperty of an exato-wf term. A consumer that
+#      only knows exato-wf (e.g. a Snakemake or Nextflow generator) can read a
+#      CWL-derived graph without knowing this module.
+#
+#  R2. Only constructs that exist ONLY in CWL get their own properties here
+#      (dockerLoad, loadListing, inplaceUpdate, expressionLib, SchemaDef...).
+#
+#  R3. Each class is mapped to the official CWL vocabulary
+#      (https://w3id.org/cwl/cwl#) with skos:exactMatch / skos:closeMatch.
+#      These are annotations: they add no logical commitment to CWL's schema.
+#
+#  R4. cwlKeyword records the exact CWL YAML keyword or enum value of a term,
+#      so a generator can write CWL back without a hard-coded table.
+#
+#  -------------------------------------------------------------------------
+#  CWL -> exato-wf MAPPING CHEAT-SHEET
+#  -------------------------------------------------------------------------
+#   class: Workflow / CommandLineTool /       cwlx:CWLWorkflow / CWLCommandLineTool /
+#          ExpressionTool / Operation          CWLExpressionTool / CWLOperation
+#   cwlVersion                                 cwlx:cwlVersion (⊑ exato-wf:languageVersion)
+#   id                                         exato-wf:localIdentifier
+#   label / doc                                rdfs:label / exato-wf:description
+#   intent                                     exato-wf:implementsOperation
+#   inputs / outputs                           exato-wf:hasInputParameter / hasOutputParameter
+#   type (int, File[], string?, record, enum)  exato-wf:hasDataType + DataType system
+#   format                                     exato-wf:hasFormat (EDAM IRI)
+#   secondaryFiles                             exato-wf:hasSecondaryFileSpec
+#   default                                    exato-wf:defaultValue (JSON)
+#   inputBinding (position, prefix, ...)       exato-wf:hasCommandLineBinding
+#   valueFrom (binding or step input)          exato-wf:hasValueExpression -> Expression
+#   baseCommand: [a, b]                        exato-wf:hasBaseCommandToken (ordered)
+#   arguments                                  exato-wf:hasArgument
+#   stdin / stdout / stderr                    exato-wf:stdinSource / stdoutFile / stderrFile
+#   type: stdout / stderr (outputs)            exato-wf:capturesStream
+#   outputBinding (glob, outputEval)           exato-wf:hasOutputCollection
+#   successCodes / temporaryFailCodes / ...    exato-wf:successExitCode / ...
+#   steps                                      exato-wf:hasStep -> cwlx:CWLWorkflowStep
+#   run                                        exato-wf:runs
+#   in: {id, source, linkMerge, pickValue,     cwlx:CWLWorkflowStepInput + exato-wf:DataLink
+#        default, valueFrom}                   (+ hasMergeMethod / hasPickValueMethod)
+#   out                                        cwlx:CWLWorkflowStepOutput
+#   outputSource (workflow outputs)            exato-wf:DataLink whose sink is the workflow output
+#   scatter / scatterMethod                    exato-wf:hasParallelism -> ParallelismSpec
+#   when                                       exato-wf:hasCondition -> Condition
+#   requirements / hints                       exato-wf:hasExecutionRequirement / hasExecutionHint
+#   ResourceRequirement coresMin/ramMin/...    exato-wf:ResourceQuantity (see class comment)
+#   DockerRequirement                          cwlx:DockerRequirement ⊑ exato-wf:Container
+#   SoftwareRequirement                        cwlx:SoftwareRequirement ⊑ exato-wf:PackageList
+#   EnvVarRequirement                          ⊑ exato-wf:EnvironmentVariableSet
+#   InitialWorkDirRequirement                  ⊑ exato-wf:WorkDirectoryStaging
+#   NetworkAccess / WorkReuse / ToolTimeLimit  ⊑ NetworkAccessRequirement / CachingPolicy / ResourceRequest
+#   *FeatureRequirement, InlineJavascript,     ⊑ exato-wf:EngineCapabilityRequirement
+#   ShellCommandRequirement                      (with a fixed required capability)
+#   File / Directory objects (runtime)         exato-wf:FileArtifact / DirectoryArtifact
+#   cwltool --provenance (CWLProv)             exato-wf run layer (WorkflowRun / StepRun / Job)
+#
+#  -------------------------------------------------------------------------
+#  CHANGES FROM v0.1 (all IRIs of this module changed)
+#  -------------------------------------------------------------------------
+#  - Namespace moved from raw.githubusercontent.com/.../refs/heads/main/... to
+#    https://w3id.org/Exa-AToW/exato-wf-cwl.ttl# (persistent, and consistent
+#    with the ontology IRI). Register the w3id redirect before publishing.
+#  - Removed duplicates of core properties: defaultValue, fileSize, filePath,
+#    basename, checksum, location, parameterID, stepID, cwlClass, nameroot,
+#    nameext, CWL-specific type individuals, scatter and condition classes.
+#    Their neutral equivalents are listed in the cheat-sheet above.
+#  - CWLCommandLineTool / CWLExpressionTool are no longer WorkflowSteps (and no
+#    longer prov:Activity). They are Tools (plan layer).
+#  - sourceFrom (wrong direction w.r.t. connectsTo) replaced by exato-wf:DataLink.
+#  - CWL step input (WorkflowStepInput) is now distinct from tool input.
+#  - CWLInt owl:equivalentClass xsd:integer (invalid OWL 2 DL) removed; types use
+#    the exato-wf DataType system.
+#  - ResourceRequirement values are ResourceQuantity nodes (canonical units).
+#  - EnvVarRequirement holds several variables (was one requirement per var).
+#  - Added: CWLOperation, WorkflowStepInput/Output, ToolTimeLimit, WorkReuse,
+#    LoadListingRequirement, InplaceUpdateRequirement, SchemaDefRequirement,
+#    MultipleInputFeatureRequirement, StepInputExpressionRequirement,
+#    cwltool:MPIRequirement, cwltool:CUDARequirement, cwlKeyword annotations.
+#  - Fixed owl:imports (core ontology IRI).
+#
+###############################################################################
+
+@prefix cwlx:     <https://w3id.org/Exa-AToW/exato-wf-cwl.ttl#> .
+@prefix exato-wf: <https://w3id.org/Exa-AToW/exato-wf.ttl#> .
+@prefix cwl:      <https://w3id.org/cwl/cwl#> .
+@prefix cwltool:  <http://commonwl.org/cwltool#> .
+@prefix prov:     <http://www.w3.org/ns/prov#> .
+@prefix dct:      <http://purl.org/dc/terms/> .
+@prefix rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:     <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:      <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:      <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos:     <http://www.w3.org/2004/02/skos/core#> .
+@prefix vann:     <http://purl.org/vocab/vann/> .
+
+# NOTE: in instance data you may prefer the prefix "exato-wf-cwl:" for this
+# namespace. "cwlx:" is used here only to keep lines short.
+
+
+#################################################################
+#    0. Ontology header
+#################################################################
+
+<https://w3id.org/Exa-AToW/exato-wf-cwl.ttl> rdf:type owl:Ontology ;
+    owl:versionIRI <https://w3id.org/Exa-AToW/exato-wf-cwl/0.2.0> ;
+    owl:versionInfo "0.2.0" ;
+    owl:imports <https://w3id.org/Exa-AToW/exato-wf.ttl> ;
+    dct:title "Exa-AToW Workflow Ontology — CWL adapter"@en ,
+              "Ontologie des flux de travail Exa-AToW — adaptateur CWL"@fr ;
+    dct:modified "2026-12-11"^^xsd:date ;
+    dct:creator "C.N. Herrera" , "Exa-AToW team" ;
+    dct:license <https://creativecommons.org/licenses/by/4.0/> ;
+    vann:preferredNamespacePrefix "exato-wf-cwl" ;
+    vann:preferredNamespaceUri "https://w3id.org/Exa-AToW/exato-wf-cwl.ttl#" ;
+    rdfs:seeAlso <https://www.commonwl.org/v1.2/> ;
+    rdfs:comment """Adapter that specialises the WMS-neutral exato-wf ontology for
+    Common Workflow Language documents (v1.0-v1.2) and cwltool extensions, so CWL
+    workflows can be instantiated as knowledge graphs, translated to other WMSs
+    through the neutral layer, and regenerated as CWL."""@en ,
+    """Adaptateur spécialisant l'ontologie neutre exato-wf pour les documents CWL
+    (v1.0-v1.2) et les extensions cwltool, afin d'instancier les workflows CWL en
+    graphes de connaissances, de les traduire vers d'autres WMS via la couche
+    neutre, et de les régénérer en CWL."""@fr .
+
+
+#################################################################
+#    1. Annotation properties
+#################################################################
+
+skos:exactMatch rdf:type owl:AnnotationProperty .
+skos:closeMatch rdf:type owl:AnnotationProperty .
+skos:definition rdf:type owl:AnnotationProperty .
+skos:example rdf:type owl:AnnotationProperty .
+dct:title rdf:type owl:AnnotationProperty .
+dct:modified rdf:type owl:AnnotationProperty .
+dct:creator rdf:type owl:AnnotationProperty .
+dct:license rdf:type owl:AnnotationProperty .
+
+cwlx:cwlKeyword rdf:type owl:AnnotationProperty ;
+    rdfs:label "CWL keyword"@en , "mot-clé CWL"@fr ;
+    skos:definition "The exact CWL keyword, class name or enum symbol corresponding to a term (e.g. 'DockerRequirement', 'dotproduct', 'merge_flattened'). Used by generators to write CWL back."@en .
+
+
+#################################################################
+#    2. CWL keywords on neutral individuals
+#       (annotations only: lets a CWL generator serialise neutral values)
+#################################################################
+
+exato-wf:DotProduct cwlx:cwlKeyword "dotproduct" .
+exato-wf:NestedCrossProduct cwlx:cwlKeyword "nested_crossproduct" .
+exato-wf:FlatCrossProduct cwlx:cwlKeyword "flat_crossproduct" .
+
+exato-wf:MergeNested cwlx:cwlKeyword "merge_nested" .
+exato-wf:MergeFlattened cwlx:cwlKeyword "merge_flattened" .
+
+exato-wf:FirstNonNull cwlx:cwlKeyword "first_non_null" .
+exato-wf:TheOnlyNonNull cwlx:cwlKeyword "the_only_non_null" .
+exato-wf:AllNonNull cwlx:cwlKeyword "all_non_null" .
+
+exato-wf:StringType cwlx:cwlKeyword "string" .
+exato-wf:IntegerType cwlx:cwlKeyword "int" .
+exato-wf:LongType cwlx:cwlKeyword "long" .
+exato-wf:FloatType cwlx:cwlKeyword "float" .
+exato-wf:DoubleType cwlx:cwlKeyword "double" .
+exato-wf:BooleanType cwlx:cwlKeyword "boolean" .
+exato-wf:FileType cwlx:cwlKeyword "File" ; skos:closeMatch cwl:File .
+exato-wf:DirectoryType cwlx:cwlKeyword "Directory" ; skos:closeMatch cwl:Directory .
+exato-wf:AnyType cwlx:cwlKeyword "Any" .
+exato-wf:NullType cwlx:cwlKeyword "null" .
+
+exato-wf:StandardOutput cwlx:cwlKeyword "stdout" .
+exato-wf:StandardError cwlx:cwlKeyword "stderr" .
+
+
+#################################################################
+#    3. CWL process classes (plan layer)
+#################################################################
+
+cwlx:CWLProcess rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:Process ,
+        [ rdf:type owl:Restriction ;
+          owl:onProperty exato-wf:definedInLanguage ;
+          owl:hasValue exato-wf:CWL ] ;
+    rdfs:label "CWL process"@en , "Processus CWL"@fr ;
+    skos:definition "Any Process defined in a CWL document. Every instance is inferred to be defined in the CWL language."@en ,
+                    "Tout Processus défini dans un document CWL ; chaque instance est inférée comme définie en CWL."@fr ;
+    skos:closeMatch cwl:Process .
+
+cwlx:CWLWorkflow rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLProcess , exato-wf:Workflow ;
+    rdfs:label "CWL Workflow"@en , "Workflow CWL"@fr ;
+    skos:definition "A CWL document with 'class: Workflow': steps connected by data links, with explicit input/output declarations, portable across CWL engines (cwltool, Toil, Arvados, StreamFlow...)."@en ,
+                    "Un document CWL 'class: Workflow' : des étapes reliées par des liens de données, avec des entrées/sorties explicites, portable entre moteurs CWL."@fr ;
+    skos:exactMatch cwl:Workflow ;
+    cwlx:cwlKeyword "Workflow" .
+
+cwlx:CWLCommandLineTool rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLProcess , exato-wf:CommandLineTool ;
+    rdfs:label "CWL CommandLineTool"@en , "Outil en ligne de commande CWL"@fr ;
+    skos:definition "A CWL document with 'class: CommandLineTool': wraps an external program with typed inputs/outputs, a base command, arguments, bindings and optional containerisation."@en ,
+                    "Un document CWL 'class: CommandLineTool' : encapsule un programme externe avec entrées/sorties typées, commande de base, arguments, liaisons et conteneurisation optionnelle."@fr ;
+    skos:exactMatch cwl:CommandLineTool ;
+    cwlx:cwlKeyword "CommandLineTool" .
+
+cwlx:CWLExpressionTool rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLProcess , exato-wf:ExpressionTool ;
+    rdfs:label "CWL ExpressionTool"@en , "Outil d'expression CWL"@fr ;
+    skos:definition "A CWL document with 'class: ExpressionTool': outputs are computed by a JavaScript expression (requires InlineJavascriptRequirement), with no external program."@en ,
+                    "Un document CWL 'class: ExpressionTool' : les sorties sont calculées par une expression JavaScript, sans programme externe."@fr ;
+    rdfs:comment "Its Expression (exato-wf:hasExpression) has language exato-wf:ECMAScriptLanguage, so it is flagged as non-portable to WMSs without a JavaScript runtime."@en ;
+    skos:exactMatch cwl:ExpressionTool ;
+    cwlx:cwlKeyword "ExpressionTool" .
+
+cwlx:CWLOperation rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLProcess , exato-wf:AbstractOperation ;
+    rdfs:label "CWL Operation"@en , "Opération CWL"@fr ;
+    skos:definition "A CWL v1.2 'class: Operation': an abstract process with an interface but no implementation."@en ;
+    skos:exactMatch cwl:Operation ;
+    cwlx:cwlKeyword "Operation" .
+
+
+#################################################################
+#    4. CWL workflow steps and step ports
+#################################################################
+
+cwlx:CWLWorkflowStep rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:WorkflowStep ;
+    rdfs:label "CWL WorkflowStep"@en , "Étape de workflow CWL"@fr ;
+    skos:definition "An entry of the 'steps' section of a CWL Workflow: references its run target (exato-wf:runs), declares step inputs (with sources, defaults, valueFrom, linkMerge, pickValue), step outputs, and optional scatter, when, requirements and hints."@en ,
+                    "Une entrée de la section 'steps' d'un Workflow CWL : référence sa cible 'run', déclare ses entrées (sources, valeurs par défaut, valueFrom, linkMerge, pickValue), ses sorties et éventuellement scatter, when, exigences et indications."@fr ;
+    skos:exactMatch cwl:WorkflowStep .
+
+cwlx:CWLWorkflowStepInput rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:StepInput ;
+    rdfs:label "CWL WorkflowStepInput"@en , "Entrée d'étape CWL"@fr ;
+    skos:definition "An entry of a CWL step's 'in' section. Its 'source' values become exato-wf:DataLinks (ordered by sequenceIndex), its 'id' maps to the run target's input (exato-wf:mapsToParameter)."@en ;
+    skos:exactMatch cwl:WorkflowStepInput .
+
+cwlx:CWLWorkflowStepOutput rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:StepOutput ;
+    rdfs:label "CWL WorkflowStepOutput"@en , "Sortie d'étape CWL"@fr ;
+    skos:definition "An entry of a CWL step's 'out' list, exposing an output of the run target."@en ;
+    skos:exactMatch cwl:WorkflowStepOutput .
+
+
+#################################################################
+#    5. CWL parameters and bindings
+#################################################################
+
+cwlx:CWLInputParameter rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:InputParameter ;
+    rdfs:label "CWL input parameter"@en , "Paramètre d'entrée CWL"@fr ;
+    skos:definition "An input declared in the 'inputs' section of a CWL Workflow, CommandLineTool, ExpressionTool or Operation."@en ;
+    skos:closeMatch cwl:InputParameter .
+
+cwlx:CWLOutputParameter rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:OutputParameter ;
+    rdfs:label "CWL output parameter"@en , "Paramètre de sortie CWL"@fr ;
+    skos:definition "An output declared in the 'outputs' section of a CWL process. For a Workflow, its 'outputSource' becomes an exato-wf:DataLink whose sink is this parameter."@en ;
+    skos:closeMatch cwl:OutputParameter .
+
+cwlx:CWLCommandLineBinding rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:CommandLineBinding ;
+    rdfs:label "CWL CommandLineBinding"@en , "Liaison de ligne de commande CWL"@fr ;
+    skos:definition "A CWL 'inputBinding' (on an input) or an entry of 'arguments' (on a tool)."@en ;
+    skos:exactMatch cwl:CommandLineBinding .
+
+cwlx:CWLOutputBinding rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:OutputCollection ;
+    rdfs:label "CWL CommandOutputBinding"@en , "Liaison de sortie CWL"@fr ;
+    skos:definition "A CWL 'outputBinding': glob, loadContents, outputEval."@en ;
+    skos:exactMatch cwl:CommandOutputBinding .
+
+
+#################################################################
+#    6. CWL requirements and hints
+#       Linked with exato-wf:hasExecutionRequirement ('requirements')
+#       or exato-wf:hasExecutionHint ('hints').
+#################################################################
+
+cwlx:CWLRequirement rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:ExecutionRequirement ;
+    rdfs:label "CWL requirement"@en , "Exigence CWL"@fr ;
+    skos:definition "Any CWL requirement or hint object (the same class may be used as a requirement or a hint; the linking property says which)."@en ,
+                    "Tout objet d'exigence ou d'indication CWL (la propriété de liaison indique lequel)."@fr .
+
+# ----- 6.1 Software environment -----
+
+cwlx:DockerRequirement rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement , exato-wf:Container ;
+    rdfs:label "DockerRequirement"@en , "Exigence Docker"@fr ;
+    skos:definition "A Docker/OCI container in which the tool runs. CWL engines may run it with Docker, Podman, Apptainer/Singularity or udocker."@en ,
+                    "Un conteneur Docker/OCI dans lequel l'outil s'exécute ; les moteurs CWL peuvent l'exécuter avec Docker, Podman, Apptainer/Singularity ou udocker."@fr ;
+    rdfs:comment "dockerPull -> cwlx:dockerPull (⊑ exato-wf:containerImage); dockerFile -> cwlx:dockerFile (⊑ exato-wf:containerBuildRecipe). Record the resolved digest of the image actually used on the run with exato-wf:containerDigest."@en ;
+    skos:exactMatch cwl:DockerRequirement ;
+    cwlx:cwlKeyword "DockerRequirement" .
+
+cwlx:SoftwareRequirement rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement , exato-wf:PackageList ;
+    rdfs:label "SoftwareRequirement"@en , "Exigence logicielle"@fr ;
+    skos:definition "A list of software packages the tool needs, without prescribing how to install them. Packages are exato-wf:SoftwarePackage nodes (package -> packageName, version -> packageVersion, specs -> packageIdentifier)."@en ;
+    skos:exactMatch cwl:SoftwareRequirement ;
+    cwlx:cwlKeyword "SoftwareRequirement" .
+
+# ----- 6.2 Resources -----
+
+cwlx:ResourceRequirement rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement , exato-wf:ResourceRequest ;
+    rdfs:label "ResourceRequirement"@en , "Exigence de ressources"@fr ;
+    skos:definition "CWL compute resource request, represented with exato-wf:ResourceQuantity nodes."@en ,
+                    "Demande de ressources CWL, représentée par des nœuds exato-wf:ResourceQuantity."@fr ;
+    rdfs:comment """Field mapping (CWL units are already MiB / cores, so values carry over unchanged):
+      coresMin / coresMax     -> ofResourceKind CPUCores,      minValue / maxValue
+      ramMin / ramMax         -> ofResourceKind Memory,        minValue / maxValue
+      tmpdirMin / tmpdirMax   -> ofResourceKind TemporaryDisk, minValue / maxValue
+      outdirMin / outdirMax   -> ofResourceKind OutputDisk,    minValue / maxValue
+    A value given as an expression goes to exato-wf:hasValueExpression on the
+    ResourceQuantity instead of minValue/maxValue. Example:
+      [] a cwlx:ResourceRequirement ;
+         exato-wf:hasQuantity [ exato-wf:ofResourceKind exato-wf:CPUCores ; exato-wf:minValue 4 ] ,
+                              [ exato-wf:ofResourceKind exato-wf:Memory   ; exato-wf:minValue 8192 ] ."""@en ;
+    skos:exactMatch cwl:ResourceRequirement ;
+    cwlx:cwlKeyword "ResourceRequirement" .
+
+cwlx:ToolTimeLimit rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement , exato-wf:ResourceRequest ;
+    rdfs:label "ToolTimeLimit"@en , "Limite de temps de l'outil"@fr ;
+    skos:definition "CWL v1.1+ wall-clock limit: timelimit -> ResourceQuantity of kind Walltime (maxValue, seconds)."@en ;
+    skos:exactMatch cwl:ToolTimeLimit ;
+    cwlx:cwlKeyword "ToolTimeLimit" .
+
+cwlx:MPIRequirement rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement , exato-wf:ResourceRequest ;
+    rdfs:label "MPIRequirement (cwltool extension)"@en , "Exigence MPI (extension cwltool)"@fr ;
+    skos:definition "cwltool extension: run the tool with an MPI launcher. processes -> ResourceQuantity of kind MPIProcesses."@en ;
+    rdfs:comment "Not part of the CWL standard. Key for HPC workflows: translators to Slurm-based WMSs map it to ntasks / srun."@en ;
+    skos:exactMatch cwltool:MPIRequirement ;
+    cwlx:cwlKeyword "cwltool:MPIRequirement" .
+
+cwlx:CUDARequirement rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement , exato-wf:ResourceRequest ;
+    rdfs:label "CUDARequirement (cwltool extension)"@en , "Exigence CUDA (extension cwltool)"@fr ;
+    skos:definition "cwltool extension: NVIDIA GPU request. cudaDeviceCountMin/Max -> ResourceQuantity of kind GPUDevices; cudaVersionMin and cudaComputeCapability -> cwlx:cudaVersionMin, cwlx:cudaComputeCapability."@en ;
+    skos:exactMatch cwltool:CUDARequirement ;
+    cwlx:cwlKeyword "cwltool:CUDARequirement" .
+
+# ----- 6.3 Environment, working directory, network, reuse -----
+
+cwlx:EnvVarRequirement rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement , exato-wf:EnvironmentVariableSet ;
+    rdfs:label "EnvVarRequirement"@en , "Exigence de variables d'environnement"@fr ;
+    skos:definition "Environment variables to set: each 'envDef' entry is an exato-wf:EnvironmentVariable linked by exato-wf:definesVariable."@en ;
+    skos:exactMatch cwl:EnvVarRequirement ;
+    cwlx:cwlKeyword "EnvVarRequirement" .
+
+cwlx:InitialWorkDirRequirement rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement , exato-wf:WorkDirectoryStaging ;
+    rdfs:label "InitialWorkDirRequirement"@en , "Exigence de répertoire de travail initial"@fr ;
+    skos:definition "Files/directories staged in the working directory: each 'listing' entry is an exato-wf:StagedEntry (entryname -> entryName, entry -> entryContent or exato-wf:hasValueExpression or exato-wf:referencesParameter, writable -> entryWritable)."@en ;
+    skos:exactMatch cwl:InitialWorkDirRequirement ;
+    cwlx:cwlKeyword "InitialWorkDirRequirement" .
+
+cwlx:NetworkAccess rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement , exato-wf:NetworkAccessRequirement ;
+    rdfs:label "NetworkAccess"@en , "Accès réseau"@fr ;
+    skos:definition "CWL v1.1+: networkAccess -> exato-wf:networkAccessAllowed."@en ;
+    skos:exactMatch cwl:NetworkAccess ;
+    cwlx:cwlKeyword "NetworkAccess" .
+
+cwlx:WorkReuse rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement , exato-wf:CachingPolicy ;
+    rdfs:label "WorkReuse"@en , "Réutilisation des résultats"@fr ;
+    skos:definition "CWL v1.1+: enableReuse -> exato-wf:reuseEnabled."@en ;
+    skos:exactMatch cwl:WorkReuse ;
+    cwlx:cwlKeyword "WorkReuse" .
+
+# ----- 6.4 Engine capability ("feature") requirements -----
+
+cwlx:InlineJavascriptRequirement rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement , exato-wf:EngineCapabilityRequirement ,
+        [ rdf:type owl:Restriction ; owl:onProperty exato-wf:requiresCapability ;
+          owl:hasValue exato-wf:InlineExpressionCapability ] ;
+    rdfs:label "InlineJavascriptRequirement"@en , "Exigence JavaScript en ligne"@fr ;
+    skos:definition "Enables ECMAScript 5.1 expressions. Its 'expressionLib' entries go to cwlx:expressionLib. When present, the Process also gets exato-wf:defaultExpressionLanguage exato-wf:ECMAScriptLanguage."@en ;
+    skos:exactMatch cwl:InlineJavascriptRequirement ;
+    cwlx:cwlKeyword "InlineJavascriptRequirement" .
+
+cwlx:ShellCommandRequirement rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement , exato-wf:EngineCapabilityRequirement ,
+        [ rdf:type owl:Restriction ; owl:onProperty exato-wf:requiresCapability ;
+          owl:hasValue exato-wf:ShellCommandCapability ] ;
+    rdfs:label "ShellCommandRequirement"@en , "Exigence de commande shell"@fr ;
+    skos:definition "The command line is interpreted by /bin/sh (pipes, redirections). Use exato-wf:shellQuote false on bindings that carry shell operators."@en ;
+    skos:exactMatch cwl:ShellCommandRequirement ;
+    cwlx:cwlKeyword "ShellCommandRequirement" .
+
+cwlx:ScatterFeatureRequirement rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement , exato-wf:EngineCapabilityRequirement ,
+        [ rdf:type owl:Restriction ; owl:onProperty exato-wf:requiresCapability ;
+          owl:hasValue exato-wf:ScatterCapability ] ;
+    rdfs:label "ScatterFeatureRequirement"@en , "Exigence de fonctionnalité scatter"@fr ;
+    skos:exactMatch cwl:ScatterFeatureRequirement ;
+    cwlx:cwlKeyword "ScatterFeatureRequirement" .
+
+cwlx:SubworkflowFeatureRequirement rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement , exato-wf:EngineCapabilityRequirement ,
+        [ rdf:type owl:Restriction ; owl:onProperty exato-wf:requiresCapability ;
+          owl:hasValue exato-wf:SubworkflowCapability ] ;
+    rdfs:label "SubworkflowFeatureRequirement"@en , "Exigence de sous-workflow"@fr ;
+    skos:exactMatch cwl:SubworkflowFeatureRequirement ;
+    cwlx:cwlKeyword "SubworkflowFeatureRequirement" .
+
+cwlx:MultipleInputFeatureRequirement rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement , exato-wf:EngineCapabilityRequirement ,
+        [ rdf:type owl:Restriction ; owl:onProperty exato-wf:requiresCapability ;
+          owl:hasValue exato-wf:MultipleInputCapability ] ;
+    rdfs:label "MultipleInputFeatureRequirement"@en , "Exigence d'entrées multiples"@fr ;
+    skos:exactMatch cwl:MultipleInputFeatureRequirement ;
+    cwlx:cwlKeyword "MultipleInputFeatureRequirement" .
+
+cwlx:StepInputExpressionRequirement rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement , exato-wf:EngineCapabilityRequirement ,
+        [ rdf:type owl:Restriction ; owl:onProperty exato-wf:requiresCapability ;
+          owl:hasValue exato-wf:StepInputExpressionCapability ] ;
+    rdfs:label "StepInputExpressionRequirement"@en , "Exigence d'expressions d'entrée d'étape"@fr ;
+    skos:exactMatch cwl:StepInputExpressionRequirement ;
+    cwlx:cwlKeyword "StepInputExpressionRequirement" .
+
+# ----- 6.5 CWL-only requirements (no neutral equivalent) -----
+
+cwlx:LoadListingRequirement rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement ;
+    rdfs:label "LoadListingRequirement"@en , "Exigence de chargement de listing"@fr ;
+    skos:definition "CWL v1.1+: how much of a Directory's listing is loaded ('no_listing', 'shallow_listing', 'deep_listing'), see cwlx:loadListing."@en ;
+    skos:exactMatch cwl:LoadListingRequirement ;
+    cwlx:cwlKeyword "LoadListingRequirement" .
+
+cwlx:InplaceUpdateRequirement rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement ;
+    rdfs:label "InplaceUpdateRequirement"@en , "Exigence de mise à jour sur place"@fr ;
+    skos:definition "Allows writable staged files to be modified in place (cwlx:inplaceUpdate). Breaks provenance immutability: a translator SHOULD warn."@en ;
+    skos:exactMatch cwl:InplaceUpdateRequirement ;
+    cwlx:cwlKeyword "InplaceUpdateRequirement" .
+
+cwlx:SchemaDefRequirement rdf:type owl:Class ;
+    rdfs:subClassOf cwlx:CWLRequirement ;
+    rdfs:label "SchemaDefRequirement"@en , "Exigence de définition de schéma"@fr ;
+    skos:definition "Declares named custom types (records, enums, arrays). The types themselves are expressed with the exato-wf DataType system and referenced from parameters. cwlx:schemaTypeName records the CWL name for regeneration."@en ;
+    skos:exactMatch cwl:SchemaDefRequirement ;
+    cwlx:cwlKeyword "SchemaDefRequirement" .
+
+
+#################################################################
+#    7. CWL runtime objects (run layer)
+#################################################################
+
+cwlx:CWLFile rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:FileArtifact ;
+    rdfs:label "CWL File object"@en , "Objet File CWL"@fr ;
+    skos:definition "A CWL File value at run time. location -> exato-wf:accessURL, path -> exato-wf:filePath, basename -> exato-wf:fileName, size -> exato-wf:fileSize, checksum -> exato-wf:checksum, format -> exato-wf:hasFormat, secondaryFiles -> exato-wf:hasSecondaryArtifact. nameroot/nameext are derivable from basename and not stored."@en ;
+    skos:exactMatch cwl:File .
+
+cwlx:CWLDirectory rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:DirectoryArtifact ;
+    rdfs:label "CWL Directory object"@en , "Objet Directory CWL"@fr ;
+    skos:definition "A CWL Directory value at run time. listing -> prov:hadMember."@en ;
+    skos:exactMatch cwl:Directory .
+
+
+#################################################################
+#    8. Properties (CWL-specific fields only — rule R2)
+#################################################################
+
+cwlx:cwlVersion rdf:type owl:DatatypeProperty ;
+    rdfs:subPropertyOf exato-wf:languageVersion ;
+    rdfs:domain cwlx:CWLProcess ;
+    rdfs:range xsd:string ;
+    rdfs:label "cwlVersion"@en , "version CWL"@fr ;
+    skos:definition "The CWL specification version of the document (e.g. 'v1.2')."@en ;
+    cwlx:cwlKeyword "cwlVersion" .
+
+cwlx:dockerPull rdf:type owl:DatatypeProperty ;
+    rdfs:subPropertyOf exato-wf:containerImage ;
+    rdfs:domain cwlx:DockerRequirement ;
+    rdfs:range xsd:string ;
+    rdfs:label "dockerPull"@en ;
+    skos:definition "Image to pull (e.g. 'quay.io/biocontainers/samtools:1.19--h50ea8bc_0')."@en ;
+    cwlx:cwlKeyword "dockerPull" .
+
+cwlx:dockerFile rdf:type owl:DatatypeProperty ;
+    rdfs:subPropertyOf exato-wf:containerBuildRecipe ;
+    rdfs:domain cwlx:DockerRequirement ;
+    rdfs:range xsd:string ;
+    rdfs:label "dockerFile"@en ;
+    skos:definition "Inline Dockerfile content used to build the image."@en ;
+    cwlx:cwlKeyword "dockerFile" .
+
+cwlx:dockerLoad rdf:type owl:DatatypeProperty ;
+    rdfs:domain cwlx:DockerRequirement ;
+    rdfs:range xsd:anyURI ;
+    rdfs:label "dockerLoad"@en ;
+    skos:definition "URI of an image archive to load with 'docker load'."@en ;
+    cwlx:cwlKeyword "dockerLoad" .
+
+cwlx:dockerImport rdf:type owl:DatatypeProperty ;
+    rdfs:domain cwlx:DockerRequirement ;
+    rdfs:range xsd:anyURI ;
+    rdfs:label "dockerImport"@en ;
+    skos:definition "URI of a tarball to import with 'docker import'."@en ;
+    cwlx:cwlKeyword "dockerImport" .
+
+cwlx:dockerImageId rdf:type owl:DatatypeProperty ;
+    rdfs:domain cwlx:DockerRequirement ;
+    rdfs:range xsd:string ;
+    rdfs:label "dockerImageId"@en ;
+    skos:definition "Name the image is known by locally after loading/building."@en ;
+    cwlx:cwlKeyword "dockerImageId" .
+
+cwlx:dockerOutputDirectory rdf:type owl:DatatypeProperty ;
+    rdfs:domain cwlx:DockerRequirement ;
+    rdfs:range xsd:string ;
+    rdfs:label "dockerOutputDirectory"@en ;
+    skos:definition "Path inside the container used as output directory."@en ;
+    cwlx:cwlKeyword "dockerOutputDirectory" .
+
+cwlx:expressionLib rdf:type owl:DatatypeProperty ;
+    rdfs:domain cwlx:InlineJavascriptRequirement ;
+    rdfs:range xsd:string ;
+    rdfs:label "expressionLib"@en ;
+    skos:definition "JavaScript code (or $include reference) loaded before evaluating expressions. One triple per entry; order is normally irrelevant, but if it matters model entries as exato-wf:Expression nodes with exato-wf:sequenceIndex."@en ;
+    cwlx:cwlKeyword "expressionLib" .
+
+cwlx:loadListing rdf:type owl:DatatypeProperty ;
+    rdfs:range xsd:string ;
+    rdfs:label "loadListing"@en ;
+    skos:definition "One of 'no_listing', 'shallow_listing', 'deep_listing'. Allowed on LoadListingRequirement and on Directory-typed parameters."@en ;
+    cwlx:cwlKeyword "loadListing" .
+
+cwlx:inplaceUpdate rdf:type owl:DatatypeProperty ;
+    rdfs:domain cwlx:InplaceUpdateRequirement ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "inplaceUpdate"@en ;
+    cwlx:cwlKeyword "inplaceUpdate" .
+
+cwlx:schemaTypeName rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:DataType ;
+    rdfs:range xsd:string ;
+    rdfs:label "schema type name"@en , "nom du type de schéma"@fr ;
+    skos:definition "Name under which a custom type is declared in a SchemaDefRequirement, to regenerate type references."@en .
+
+cwlx:cudaVersionMin rdf:type owl:DatatypeProperty ;
+    rdfs:domain cwlx:CUDARequirement ;
+    rdfs:range xsd:string ;
+    rdfs:label "cudaVersionMin"@en ;
+    cwlx:cwlKeyword "cudaVersionMin" .
+
+cwlx:cudaComputeCapability rdf:type owl:DatatypeProperty ;
+    rdfs:domain cwlx:CUDARequirement ;
+    rdfs:range xsd:string ;
+    rdfs:label "cudaComputeCapability"@en ;
+    cwlx:cwlKeyword "cudaComputeCapability" .
+
+cwlx:cwlNamespace rdf:type owl:DatatypeProperty ;
+    rdfs:domain cwlx:CWLProcess ;
+    rdfs:range xsd:string ;
+    rdfs:label "$namespaces entry"@en ;
+    skos:definition "A '$namespaces' declaration of the source document, as 'prefix=IRI', kept for faithful regeneration (e.g. 'edam=http://edamontology.org/')."@en ;
+    cwlx:cwlKeyword "$namespaces" .
+
