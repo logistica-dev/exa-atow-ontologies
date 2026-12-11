@@ -1,0 +1,2238 @@
+###############################################################################
+#
+#  Exa-AToW Workflow Ontology (exato-wf) — version 0.2.0
+#
+#  A WMS-neutral ("pivot") ontology to describe scientific workflows, their
+#  execution requirements, their runs and the provenance of their data, so
+#  that a workflow written for one Workflow Management System (WMS) can be
+#  understood and re-expressed in another.
+#
+#  -------------------------------------------------------------------------
+#  ARCHITECTURE — three layers
+#  -------------------------------------------------------------------------
+#
+#   (1) PLAN layer  (prospective: "what should happen")
+#       Process  ⊒ Workflow, Tool (CommandLineTool, ExpressionTool),
+#                  AbstractOperation
+#       WorkflowStep   — the use of a Process inside a Workflow
+#       Parameter      — inputs/outputs of processes and steps
+#       DataLink       — reified wiring between parameters
+#       ExecutionRequirement — resources, software environment, env vars...
+#       ParallelismSpec, Condition, Expression, CommandLineBinding...
+#       All plan classes are prov:Plan / wfdesc:Process / prov:Role.
+#
+#   (2) RUN layer  (retrospective: "what did happen")
+#       ProcessRun ⊒ WorkflowRun, StepRun, Job
+#       DataArtifact ⊒ FileArtifact, DirectoryArtifact, ValueArtifact,
+#                      ArtifactCollection
+#       ResourceMeasurement, ExecutionStatus
+#       All run classes are prov:Activity / wfprov:ProcessRun or prov:Entity.
+#       PLAN and RUN classes are declared DISJOINT (see section 13).
+#
+#   (3) WMS ADAPTERS  (separate modules, e.g. exato-wf-cwl)
+#       Language-specific subclasses / subproperties of the neutral terms,
+#       plus constructs that only exist in one language. An adapter must
+#       NOT duplicate a neutral concept: it specialises it.
+#
+#   Cross-cutting: workflow characterisation (Suter et al. properties),
+#   scientific intent, infrastructure, FAIR metadata.
+#
+#   HPC: this ontology links directly to the Exa-AToW HPC ontology
+#   (https://w3id.org/Exa-AToW/hpc#) in the run layer: where a
+#   run executed (supercomputer, partition, node type), which installed
+#   software versions it loaded, and where its outputs were stored.
+#   The HPC ontology is NOT imported: the hpc: terms used are only declared,
+#   so loading exato-wf does not load the HPC ontology. Data that
+#   describes HPC machines or runs should also load / import
+#   https://w3id.org/Exa-AToW/hpc/hpc.ttl; the terms then connect by IRI.
+#
+#  -------------------------------------------------------------------------
+#  Notes
+#  -------------------------------------------------------------------------
+#
+#  - Plan vs run. A WorkflowStep never "produces" a file. A ProcessRun
+#      (a StepRun or Job) does. Link a run to its plan with exato-wf:isRunOf.
+#
+#  - Templated values. Fields that may contain an expression in the source
+#      language (e.g. CWL "$(inputs.x)") are stored as xsd:string. Their
+#      syntax is identified by exato-wf:defaultExpressionLanguage on the
+#      enclosing Process. Fields whose *whole* value is code (conditions,
+#      valueFrom, outputEval, ExpressionTool bodies) are exato-wf:Expression
+#      objects with an explicit language, so translators can detect
+#      non-portable code.
+#
+#  - Parameter <-> data binding in a run uses the standard PROV qualified
+#      pattern; the Parameter plays the prov:Role:
+#
+#        :run1  prov:qualifiedUsage [ a prov:Usage ;
+#                   prov:entity  :file_reads_R1 ;
+#                   prov:hadRole :step_align_in_reads ] .
+#        :run1  prov:qualifiedGeneration ... (symmetrically, via
+#               prov:qualifiedGeneration on the artifact)
+#
+#      The unqualified shortcuts exato-wf:consumes / exato-wf:produces
+#      SHOULD also be asserted, so simple queries work.
+#
+###############################################################################
+
+@prefix exato-wf:  <https://w3id.org/Exa-AToW/exato-wf.ttl#> .
+@prefix owl:       <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:       <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:      <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:       <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos:      <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov:      <http://www.w3.org/ns/prov#> .
+@prefix wfdesc:    <http://purl.org/wf4ever/wfdesc#> .
+@prefix wfprov:    <http://purl.org/wf4ever/wfprov#> .
+@prefix pav:       <http://purl.org/pav/> .
+@prefix dct:       <http://purl.org/dc/terms/> .
+@prefix vann:      <http://purl.org/vocab/vann/> .
+@prefix hpc:       <https://w3id.org/Exa-AToW/hpc#> .
+
+
+#################################################################
+#    0. Ontology header
+#################################################################
+
+<https://w3id.org/Exa-AToW/exato-wf.ttl> rdf:type owl:Ontology ;
+    owl:versionIRI <https://w3id.org/Exa-AToW/exato-wf/0.2.0> ;
+    owl:versionInfo "0.2.0" ;
+    owl:imports <http://www.w3.org/ns/prov-o#> ;
+    dct:title "Exa-AToW Workflow Ontology"@en , "Ontologie des flux de travail Exa-AToW"@fr ;
+    dct:modified "2026-12-11"^^xsd:date ;
+    dct:creator "C. Herrera" , "G. Richet" ;
+    dct:license <https://creativecommons.org/licenses/by/4.0/> ;
+    vann:preferredNamespacePrefix "exato-wf" ;
+    vann:preferredNamespaceUri "https://w3id.org/Exa-AToW/exato-wf.ttl#" ;
+    rdfs:comment """WMS-neutral ontology for describing workflows (plan layer), their
+    executions and data provenance (run layer), execution requirements and
+    workflow design properties, to support reproducibility, FAIR workflows and
+    cross-WMS interoperability. Aligns with PROV-O, wfdesc/wfprov (Wf4Ever) and
+    PAV. WMS-specific constructs live in adapter modules (e.g. exato-wf-cwl).
+    See the header comment of this file for the architecture and modelling
+    notes."""@en ,
+    """Ontologie neutre vis-à-vis des WMS pour décrire les workflows (couche plan),
+    leurs exécutions et la provenance des données (couche exécution), les
+    exigences d'exécution et les propriétés de conception, afin de soutenir la
+    reproductibilité, les workflows FAIR et l'interopérabilité entre WMS.
+    Alignée avec PROV-O, wfdesc/wfprov et PAV. Les constructions spécifiques à un
+    WMS sont dans des modules d'adaptation (par ex. exato-wf-cwl)."""@fr .
+
+# NOTE on imports: wfdesc / wfprov are referenced but NOT imported (their published 
+# import chain is broken). 
+
+#################################################################
+#    1. Annotation properties
+#################################################################
+
+skos:prefLabel rdf:type owl:AnnotationProperty .
+skos:definition rdf:type owl:AnnotationProperty .
+skos:example rdf:type owl:AnnotationProperty .
+skos:notation rdf:type owl:AnnotationProperty .
+skos:exactMatch rdf:type owl:AnnotationProperty .
+skos:closeMatch rdf:type owl:AnnotationProperty .
+dct:title rdf:type owl:AnnotationProperty .
+dct:modified rdf:type owl:AnnotationProperty .
+dct:creator rdf:type owl:AnnotationProperty .
+dct:license rdf:type owl:AnnotationProperty .
+vann:preferredNamespacePrefix rdf:type owl:AnnotationProperty .
+vann:preferredNamespaceUri rdf:type owl:AnnotationProperty .
+
+exato-wf:canonicalUnit rdf:type owl:AnnotationProperty ;
+    rdfs:label "canonical unit"@en , "unité canonique"@fr ;
+    skos:definition "The single unit in which all values of a given ResourceKind are expressed in the knowledge graph (e.g. 'MiB', 's', 'count', 'J')."@en .
+
+exato-wf:xsdEquivalent rdf:type owl:AnnotationProperty ;
+    rdfs:label "XSD equivalent"@en , "équivalent XSD"@fr ;
+    skos:definition "Annotates a primitive DataType individual with the XML Schema datatype used to encode its values as RDF literals."@en .
+
+
+#################################################################
+#    2. External terms referenced (declarations only, no new axioms)
+#################################################################
+
+wfdesc:Process rdf:type owl:Class .
+wfdesc:Workflow rdf:type owl:Class .
+wfdesc:Parameter rdf:type owl:Class .
+wfdesc:Input rdf:type owl:Class .
+wfdesc:Output rdf:type owl:Class .
+wfdesc:DataLink rdf:type owl:Class .
+wfdesc:hasInput rdf:type owl:ObjectProperty .
+wfdesc:hasOutput rdf:type owl:ObjectProperty .
+wfdesc:hasSubProcess rdf:type owl:ObjectProperty .
+wfdesc:hasDataLink rdf:type owl:ObjectProperty .
+wfdesc:hasSource rdf:type owl:ObjectProperty .
+wfdesc:hasSink rdf:type owl:ObjectProperty .
+
+wfprov:ProcessRun rdf:type owl:Class .
+wfprov:WorkflowRun rdf:type owl:Class .
+wfprov:Artifact rdf:type owl:Class .
+wfprov:WorkflowEngine rdf:type owl:Class .
+wfprov:describedByProcess rdf:type owl:ObjectProperty .
+wfprov:usedInput rdf:type owl:ObjectProperty .
+wfprov:wasOutputFrom rdf:type owl:ObjectProperty .
+wfprov:wasEnactedBy rdf:type owl:ObjectProperty .
+wfprov:wasPartOfWorkflowRun rdf:type owl:ObjectProperty .
+wfprov:describedByParameter rdf:type owl:ObjectProperty .
+
+pav:authoredBy rdf:type owl:ObjectProperty .
+pav:createdOn rdf:type owl:DatatypeProperty .
+
+# Exa-AToW HPC ontology terms referenced in Part E.2 (declared, not imported).
+# Full definitions: https://w3id.org/Exa-AToW/hpc/hpc.ttl (+ hpc-core.ttl).
+# If one of these terms is renamed in the HPC ontology, update it here too.
+hpc:Supercomputer rdf:type owl:Class ; rdfs:isDefinedBy <https://w3id.org/Exa-AToW/hpc/hpc-core.ttl> .
+hpc:Partition rdf:type owl:Class ; rdfs:isDefinedBy <https://w3id.org/Exa-AToW/hpc/hpc-core.ttl> .
+hpc:ComputeNode rdf:type owl:Class ; rdfs:isDefinedBy <https://w3id.org/Exa-AToW/hpc/hpc-core.ttl> .
+hpc:HardwareModel rdf:type owl:Class ; rdfs:isDefinedBy <https://w3id.org/Exa-AToW/hpc/hpc-core.ttl> .
+hpc:SoftwareVersion rdf:type owl:Class ; rdfs:isDefinedBy <https://w3id.org/Exa-AToW/hpc/hpc.ttl> .
+hpc:StorageMount rdf:type owl:Class ; rdfs:isDefinedBy <https://w3id.org/Exa-AToW/hpc/hpc.ttl> .
+
+
+
+###############################################################################
+###############################################################################
+##
+##   PART A — PLAN LAYER (prospective description)
+##
+###############################################################################
+###############################################################################
+
+#################################################################
+#    3.1 Processes and steps
+#################################################################
+
+exato-wf:Process rdf:type owl:Class ;
+    rdfs:subClassOf wfdesc:Process , prov:Plan ;
+    rdfs:label "Process"@en , "Processus"@fr ;
+    skos:definition "An executable description with declared inputs and outputs: either a Workflow (composite) or a Tool / AbstractOperation (atomic). It is a plan, not an execution."@en ,
+                    "Une description exécutable avec des entrées et sorties déclarées : soit un Workflow (composite), soit un Tool / AbstractOperation (atomique). C'est un plan, pas une exécution."@fr ;
+    rdfs:comment "A Process can be reused by several WorkflowSteps, possibly in several workflows. Its executions are exato-wf:ProcessRun instances linked by exato-wf:isRunOf."@en .
+
+exato-wf:Workflow rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:Process , wfdesc:Workflow ,
+        [ rdf:type owl:Restriction ;
+          owl:onProperty exato-wf:hasStep ;
+          owl:minQualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+          owl:onClass exato-wf:WorkflowStep ] ;
+    rdfs:label "Workflow"@en , "Flux de travail"@fr ;
+    skos:definition "A composite Process made of WorkflowSteps connected by DataLinks (and optionally control dependencies), with its own workflow-level inputs and outputs."@en ,
+                    "Un Processus composite constitué d'étapes (WorkflowStep) reliées par des liens de données (DataLink) et éventuellement des dépendances de contrôle, avec ses propres entrées et sorties."@fr ;
+    rdfs:comment "Workflow-level inputs are exato-wf:InputParameter attached with hasInputParameter; they act as sources of DataLinks. Workflow-level outputs are exato-wf:OutputParameter; they act as sinks of DataLinks (CWL 'outputSource', Nextflow 'emit', Snakemake final targets)."@en .
+
+exato-wf:Tool rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:Process ;
+    rdfs:label "Tool"@en , "Outil"@fr ;
+    skos:definition "An atomic Process: a unit of computation that the WMS executes as a whole (no internal steps visible to the WMS)."@en ,
+                    "Un Processus atomique : une unité de calcul que le WMS exécute d'un seul tenant."@fr .
+
+exato-wf:CommandLineTool rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:Tool ;
+    rdfs:label "Command-line tool"@en , "Outil en ligne de commande"@fr ;
+    skos:definition "A Tool that runs an external program. The command line is built from ordered base-command tokens, fixed arguments and input bindings."@en ,
+                    "Un Outil qui exécute un programme externe ; la ligne de commande est construite à partir de jetons de commande ordonnés, d'arguments fixes et de liaisons d'entrées."@fr ;
+    rdfs:comment "Maps to CWL CommandLineTool, a Nextflow process 'script:' block, a Snakemake rule 'shell:' directive, a Galaxy tool."@en .
+
+exato-wf:ExpressionTool rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:Tool ;
+    rdfs:label "Expression tool"@en , "Outil d'expression"@fr ;
+    skos:definition "A Tool whose outputs are computed by evaluating an Expression inside the WMS runtime, without launching an external program."@en ,
+                    "Un Outil dont les sorties sont calculées en évaluant une Expression dans l'environnement du WMS, sans lancer de programme externe."@fr ;
+    rdfs:comment "Maps to CWL ExpressionTool, a Nextflow 'exec:' block, a Snakemake 'run:' block. Its Expression is usually NOT portable between WMSs (see exato-wf:expressionLanguage)."@en .
+
+exato-wf:AbstractOperation rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:Process ;
+    rdfs:label "Abstract operation"@en , "Opération abstraite"@fr ;
+    skos:definition "A Process with a declared interface (inputs/outputs) but no concrete implementation yet. Used for abstract workflows."@en ,
+                    "Un Processus dont l'interface est déclarée mais sans implémentation concrète. Utilisé pour les workflows abstraits."@fr ;
+    rdfs:comment "Maps to CWL v1.2 'Operation'."@en .
+
+exato-wf:WorkflowStep rdf:type owl:Class ;
+    rdfs:subClassOf wfdesc:Process , prov:Plan ,
+        [ rdf:type owl:Restriction ;
+          owl:onProperty exato-wf:runs ;
+          owl:maxQualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+          owl:onClass exato-wf:Process ] ;
+    rdfs:label "Workflow step"@en , "Étape de flux de travail"@fr ;
+    skos:definition "The use of a Process at a given place in a Workflow: it says which Process runs (exato-wf:runs), how its inputs are fed (StepInput + DataLink), and under which modifiers (parallelism, condition, requirements) it runs. A step is a plan element, not an execution."@en ,
+                    "L'utilisation d'un Processus à un endroit donné d'un Workflow : elle indique quel Processus est exécuté (exato-wf:runs), comment ses entrées sont alimentées (StepInput + DataLink) et sous quels modificateurs (parallélisme, condition, exigences). Une étape est un élément de plan, pas une exécution."@fr ;
+    rdfs:comment """Pattern: Workflow --hasStep--> WorkflowStep --runs--> Process.
+    In WMSs where step and tool are the same construct (Snakemake rule, Nextflow
+    process invoked once), instantiate both and link them with exato-wf:runs.
+    Executions of a step are exato-wf:StepRun (and exato-wf:Job for each
+    scatter element / scheduler job)."""@en .
+
+
+#################################################################
+#    3.2 Parameters
+#################################################################
+
+exato-wf:Parameter rdf:type owl:Class ;
+    rdfs:subClassOf wfdesc:Parameter , prov:Role ;
+    rdfs:label "Parameter"@en , "Paramètre"@fr ;
+    skos:definition "A named input or output slot of a Process or WorkflowStep. At run time, the data artifact bound to this parameter plays it as a PROV role (prov:qualifiedUsage / prov:qualifiedGeneration with prov:hadRole)."@en ,
+                    "Un emplacement nommé d'entrée ou de sortie d'un Processus ou d'une étape. À l'exécution, l'artefact de données lié à ce paramètre le joue comme rôle PROV (prov:qualifiedUsage / prov:qualifiedGeneration avec prov:hadRole)."@fr .
+
+exato-wf:InputParameter rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:Parameter , wfdesc:Input ;
+    rdfs:label "Input parameter"@en , "Paramètre d'entrée"@fr ;
+    skos:definition "A Parameter whose value is supplied to a Process or step before it runs (file, directory, scalar, configuration value)."@en ,
+                    "Un Paramètre dont la valeur est fournie à un Processus ou une étape avant son exécution (fichier, répertoire, scalaire, valeur de configuration)."@fr .
+
+exato-wf:OutputParameter rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:Parameter , wfdesc:Output ;
+    rdfs:label "Output parameter"@en , "Paramètre de sortie"@fr ;
+    skos:definition "A Parameter whose value is produced by a Process or step when it runs."@en ,
+                    "Un Paramètre dont la valeur est produite par un Processus ou une étape lors de son exécution."@fr .
+
+exato-wf:StepInput rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:InputParameter ;
+    rdfs:label "Step input"@en , "Entrée d'étape"@fr ;
+    skos:definition "An input port of a WorkflowStep. It is the sink of DataLinks and maps (exato-wf:mapsToParameter) onto an InputParameter of the Process the step runs. It may add a step-level default, value expression, merge or pick-value method."@en ,
+                    "Un port d'entrée d'une étape. Il est la destination des DataLinks et correspond (exato-wf:mapsToParameter) à un paramètre d'entrée du Processus exécuté. Il peut ajouter une valeur par défaut, une expression de valeur, une méthode de fusion ou de sélection."@fr ;
+    rdfs:comment "Maps to CWL WorkflowStepInput ('in:' entries)."@en .
+
+exato-wf:StepOutput rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:OutputParameter ;
+    rdfs:label "Step output"@en , "Sortie d'étape"@fr ;
+    skos:definition "An output port of a WorkflowStep, mapping onto an OutputParameter of the Process the step runs. It is the source of DataLinks."@en ,
+                    "Un port de sortie d'une étape, correspondant à un paramètre de sortie du Processus exécuté ; il est la source des DataLinks."@fr ;
+    rdfs:comment "Maps to CWL WorkflowStepOutput ('out:' entries)."@en .
+
+
+#################################################################
+#    3.3 Data type system
+#################################################################
+
+exato-wf:DataType rdf:type owl:Class ;
+    rdfs:label "Data type"@en , "Type de données"@fr ;
+    skos:definition "The type of value a Parameter accepts or produces. Primitive types are the named individuals below. Composite types are instances of ArrayType, RecordType, EnumType or UnionType."@en ,
+                    "Le type de valeur accepté ou produit par un Paramètre. Les types primitifs sont les individus nommés ci-dessous ; les types composites sont des instances de ArrayType, RecordType, EnumType ou UnionType."@fr ;
+    rdfs:comment "An optional input such as CWL 'string?' is a UnionType with members NullType and StringType."@en .
+
+exato-wf:ArrayType rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:DataType ;
+    rdfs:label "Array type"@en , "Type tableau"@fr ;
+    skos:definition "An ordered list type whose elements have the type given by exato-wf:hasItemType."@en ;
+    skos:example "File[]  ->  [ a exato-wf:ArrayType ; exato-wf:hasItemType exato-wf:FileType ]"@en .
+
+exato-wf:RecordType rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:DataType ;
+    rdfs:label "Record type"@en , "Type enregistrement"@fr ;
+    skos:definition "A structured type made of named fields (exato-wf:hasField)."@en .
+
+exato-wf:RecordField rdf:type owl:Class ;
+    rdfs:label "Record field"@en , "Champ d'enregistrement"@fr ;
+    skos:definition "A named, typed field of a RecordType. Its name is given by exato-wf:localIdentifier and its type by exato-wf:hasDataType."@en .
+
+exato-wf:EnumType rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:DataType ;
+    rdfs:label "Enumeration type"@en , "Type énuméré"@fr ;
+    skos:definition "A type whose values are one of a fixed set of symbols (exato-wf:enumSymbol)."@en .
+
+exato-wf:UnionType rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:DataType ;
+    rdfs:label "Union type"@en , "Type union"@fr ;
+    skos:definition "A type whose values may belong to any of its member types (exato-wf:hasMemberType). Optionality is the union with NullType."@en .
+
+exato-wf:StringType rdf:type owl:NamedIndividual , exato-wf:DataType ;
+    rdfs:label "string"@en ; exato-wf:xsdEquivalent xsd:string .
+exato-wf:IntegerType rdf:type owl:NamedIndividual , exato-wf:DataType ;
+    rdfs:label "int (32-bit)"@en ; exato-wf:xsdEquivalent xsd:int .
+exato-wf:LongType rdf:type owl:NamedIndividual , exato-wf:DataType ;
+    rdfs:label "long (64-bit)"@en ; exato-wf:xsdEquivalent xsd:long .
+exato-wf:FloatType rdf:type owl:NamedIndividual , exato-wf:DataType ;
+    rdfs:label "float"@en ; exato-wf:xsdEquivalent xsd:float .
+exato-wf:DoubleType rdf:type owl:NamedIndividual , exato-wf:DataType ;
+    rdfs:label "double"@en ; exato-wf:xsdEquivalent xsd:double .
+exato-wf:BooleanType rdf:type owl:NamedIndividual , exato-wf:DataType ;
+    rdfs:label "boolean"@en ; exato-wf:xsdEquivalent xsd:boolean .
+exato-wf:FileType rdf:type owl:NamedIndividual , exato-wf:DataType ;
+    rdfs:label "File"@en , "Fichier"@fr ;
+    skos:definition "A file. At run time, bound to an exato-wf:FileArtifact."@en .
+exato-wf:DirectoryType rdf:type owl:NamedIndividual , exato-wf:DataType ;
+    rdfs:label "Directory"@en , "Répertoire"@fr ;
+    skos:definition "A directory. At run time, bound to an exato-wf:DirectoryArtifact."@en .
+exato-wf:AnyType rdf:type owl:NamedIndividual , exato-wf:DataType ;
+    rdfs:label "Any"@en , "Quelconque"@fr ;
+    skos:definition "Any non-null value."@en .
+exato-wf:NullType rdf:type owl:NamedIndividual , exato-wf:DataType ;
+    rdfs:label "null"@en ;
+    skos:definition "The absence of a value. Used in UnionType to express optional parameters."@en .
+
+[] rdf:type owl:AllDifferent ;
+   owl:distinctMembers ( exato-wf:StringType exato-wf:IntegerType exato-wf:LongType
+                         exato-wf:FloatType exato-wf:DoubleType exato-wf:BooleanType
+                         exato-wf:FileType exato-wf:DirectoryType exato-wf:AnyType
+                         exato-wf:NullType ) .
+
+
+#################################################################
+#    3.4 Data links (reified wiring)
+#################################################################
+
+exato-wf:DataLink rdf:type owl:Class ;
+    rdfs:subClassOf wfdesc:DataLink ;
+    rdfs:label "Data link"@en , "Lien de données"@fr ;
+    skos:definition "A directed connection inside a Workflow from a source parameter (a StepOutput or a workflow-level InputParameter) to a sink parameter (a StepInput or a workflow-level OutputParameter)."@en ,
+                    "Une connexion orientée dans un Workflow, d'un paramètre source (sortie d'étape ou entrée du workflow) vers un paramètre destination (entrée d'étape ou sortie du workflow)."@fr ;
+    rdfs:comment """Reified, not a single triple, because a sink can have several ordered
+    sources combined by a merge method (CWL 'source: [a, b]' + linkMerge,
+    pickValue). When a sink has several links, order them with
+    exato-wf:sequenceIndex and set exato-wf:hasMergeMethod on the sink.
+    The binary shortcut exato-wf:connectsTo is inferred by a property chain.
+    Note: exato-wf:hasSource/hasSink are deliberately NOT subproperties of
+    wfdesc:hasSource/hasSink, whose ranges (wfdesc:Output / wfdesc:Input) would
+    mis-type workflow-level inputs and outputs."""@en ;
+    rdfs:seeAlso wfdesc:hasSource , wfdesc:hasSink .
+
+exato-wf:MergeMethod rdf:type owl:Class ;
+    rdfs:label "Merge method"@en , "Méthode de fusion"@fr ;
+    skos:definition "How the values arriving at a sink from several DataLinks are combined."@en .
+
+exato-wf:MergeNested rdf:type owl:NamedIndividual , exato-wf:MergeMethod ;
+    rdfs:label "Merge nested"@en , "Fusion imbriquée"@fr ;
+    skos:definition "Each source contributes one element of the resulting list, in link order (a list of lists if sources are lists)."@en .
+
+exato-wf:MergeFlattened rdf:type owl:NamedIndividual , exato-wf:MergeMethod ;
+    rdfs:label "Merge flattened"@en , "Fusion aplatie"@fr ;
+    skos:definition "Source lists are concatenated into a single flat list, in link order. Scalar sources are appended as single elements."@en .
+
+exato-wf:PickValueMethod rdf:type owl:Class ;
+    rdfs:label "Pick-value method"@en , "Méthode de sélection de valeur"@fr ;
+    skos:definition "How a sink selects among several possibly-null incoming values, typically after conditional steps."@en .
+
+exato-wf:FirstNonNull rdf:type owl:NamedIndividual , exato-wf:PickValueMethod ;
+    rdfs:label "First non-null"@en , "Premier non nul"@fr .
+exato-wf:TheOnlyNonNull rdf:type owl:NamedIndividual , exato-wf:PickValueMethod ;
+    rdfs:label "The only non-null"@en , "L'unique non nul"@fr ;
+    skos:definition "Exactly one incoming value must be non-null; it is an error otherwise."@en .
+exato-wf:AllNonNull rdf:type owl:NamedIndividual , exato-wf:PickValueMethod ;
+    rdfs:label "All non-null"@en , "Tous les non nuls"@fr ;
+    skos:definition "The list of all non-null incoming values."@en .
+
+[] rdf:type owl:AllDifferent ;
+   owl:distinctMembers ( exato-wf:MergeNested exato-wf:MergeFlattened ) .
+[] rdf:type owl:AllDifferent ;
+   owl:distinctMembers ( exato-wf:FirstNonNull exato-wf:TheOnlyNonNull exato-wf:AllNonNull ) .
+
+
+#################################################################
+#    3.5 Expressions
+#################################################################
+
+exato-wf:Expression rdf:type owl:Class ;
+    rdfs:label "Expression"@en , "Expression"@fr ;
+    skos:definition "A piece of code evaluated by the WMS at run time (condition, value transformation, output post-processing, expression-tool body), stored verbatim with its language."@en ,
+                    "Un fragment de code évalué par le WMS à l'exécution (condition, transformation de valeur, post-traitement de sortie, corps d'un outil d'expression), stocké tel quel avec son langage."@fr ;
+    rdfs:comment "Translators SHOULD treat an Expression whose language is not supported by the target WMS as non-portable and report it, rather than silently dropping it."@en .
+
+exato-wf:ExpressionLanguage rdf:type owl:Class ;
+    rdfs:label "Expression language"@en , "Langage d'expression"@fr ;
+    skos:definition "The language in which an Expression is written. Open enumeration: add individuals as needed."@en .
+
+exato-wf:ParameterReferenceLanguage rdf:type owl:NamedIndividual , exato-wf:ExpressionLanguage ;
+    rdfs:label "Parameter reference"@en , "Référence de paramètre"@fr ;
+    skos:definition "Pure parameter references with no computation (e.g. CWL '$(inputs.reads.basename)'). Generally translatable to other WMSs."@en .
+exato-wf:ECMAScriptLanguage rdf:type owl:NamedIndividual , exato-wf:ExpressionLanguage ;
+    rdfs:label "ECMAScript / JavaScript"@en ;
+    skos:definition "JavaScript (CWL uses ECMAScript 5.1 via InlineJavascriptRequirement)."@en .
+exato-wf:PythonLanguage rdf:type owl:NamedIndividual , exato-wf:ExpressionLanguage ;
+    rdfs:label "Python"@en .
+exato-wf:GroovyLanguage rdf:type owl:NamedIndividual , exato-wf:ExpressionLanguage ;
+    rdfs:label "Groovy"@en ;
+    skos:definition "Groovy, as used by Nextflow."@en .
+exato-wf:ShellLanguage rdf:type owl:NamedIndividual , exato-wf:ExpressionLanguage ;
+    rdfs:label "POSIX shell"@en .
+exato-wf:JinjaLanguage rdf:type owl:NamedIndividual , exato-wf:ExpressionLanguage ;
+    rdfs:label "Jinja templating"@en ;
+    skos:definition "Jinja2 templates (e.g. Airflow)."@en .
+
+[] rdf:type owl:AllDifferent ;
+   owl:distinctMembers ( exato-wf:ParameterReferenceLanguage exato-wf:ECMAScriptLanguage
+                         exato-wf:PythonLanguage exato-wf:GroovyLanguage
+                         exato-wf:ShellLanguage exato-wf:JinjaLanguage ) .
+
+
+#################################################################
+#    3.6 Command-line construction and output collection
+#################################################################
+
+exato-wf:CommandToken rdf:type owl:Class ;
+    rdfs:label "Command token"@en , "Jeton de commande"@fr ;
+    skos:definition "One token of the base command of a CommandLineTool (e.g. 'samtools', 'sort'), ordered by exato-wf:sequenceIndex."@en ,
+                    "Un jeton de la commande de base d'un outil en ligne de commande, ordonné par exato-wf:sequenceIndex."@fr ;
+    skos:example "baseCommand: [samtools, sort]  ->  two CommandTokens, tokenValue 'samtools' (index 0) and 'sort' (index 1)."@en .
+
+exato-wf:CommandLineBinding rdf:type owl:Class ;
+    rdfs:label "Command-line binding"@en , "Liaison de ligne de commande"@fr ;
+    skos:definition "How a value is rendered on the command line: sort key (position), prefix, separation, array item separator, quoting, and optional value expression. Attached either to an InputParameter (exato-wf:hasCommandLineBinding) or, as a fixed argument, to a CommandLineTool (exato-wf:hasArgument, with exato-wf:literalValue or a value expression)."@en ,
+                    "Décrit comment une valeur est rendue sur la ligne de commande : position, préfixe, séparation, séparateur d'éléments, guillemets et expression de valeur éventuelle."@fr ;
+    rdfs:comment "Rendering order (CWL semantics, also usable elsewhere): base command tokens first, then all bindings (arguments and inputs) sorted by position, ties broken by parameter identifier."@en .
+
+exato-wf:OutputCollection rdf:type owl:Class ;
+    rdfs:label "Output collection"@en , "Collecte de sortie"@fr ;
+    skos:definition "How the value of an OutputParameter is collected after a tool runs: glob patterns, optional loading of contents, and optional post-processing Expression."@en ,
+                    "Comment la valeur d'un paramètre de sortie est collectée après l'exécution : motifs glob, chargement du contenu, expression de post-traitement."@fr ;
+    rdfs:comment "Maps to CWL outputBinding, Nextflow 'output: path(...)', Snakemake 'output:'."@en .
+
+exato-wf:SecondaryFileSpec rdf:type owl:Class ;
+    rdfs:label "Secondary file specification"@en , "Spécification de fichier secondaire"@fr ;
+    skos:definition "A pattern declaring a companion file that must accompany a primary File parameter (e.g. '.bai' for a '.bam'; a leading '^' strips one extension first), and whether it is required."@en ;
+    rdfs:comment "Plan-level. At run time, the actual companion files are linked with exato-wf:hasSecondaryArtifact."@en .
+
+exato-wf:StreamKind rdf:type owl:Class ;
+    rdfs:label "Stream kind"@en , "Type de flux standard"@fr ;
+    skos:definition "Standard stream of a process that can be captured as an output."@en .
+
+exato-wf:StandardOutput rdf:type owl:NamedIndividual , exato-wf:StreamKind ;
+    rdfs:label "stdout"@en , "sortie standard"@fr .
+exato-wf:StandardError rdf:type owl:NamedIndividual , exato-wf:StreamKind ;
+    rdfs:label "stderr"@en , "erreur standard"@fr .
+
+[] rdf:type owl:AllDifferent ;
+   owl:distinctMembers ( exato-wf:StandardOutput exato-wf:StandardError ) .
+
+
+#################################################################
+#    3.7 Control: parallelism and conditions
+#################################################################
+
+exato-wf:ParallelismSpec rdf:type owl:Class ;
+    rdfs:label "Parallelism specification"@en , "Spécification de parallélisme"@fr ;
+    skos:definition "Declares that a WorkflowStep runs once per element (or combination of elements) of one or more array inputs (scatter / map), and how the dimensions combine."@en ,
+                    "Déclare qu'une étape s'exécute une fois par élément (ou combinaison d'éléments) d'une ou plusieurs entrées de type tableau (scatter / map), et comment les dimensions se combinent."@fr ;
+    rdfs:comment "Maps to CWL scatter + scatterMethod, Nextflow channel operators (combine, join), Snakemake expand()/zip, Parsl/Dask map. Each resulting execution is an exato-wf:Job."@en .
+
+exato-wf:ParallelismDimension rdf:type owl:Class ;
+    rdfs:label "Parallelism dimension"@en , "Dimension de parallélisme"@fr ;
+    skos:definition "One input iterated over by a ParallelismSpec, with its order (exato-wf:sequenceIndex). Order matters for nested cross products."@en .
+
+exato-wf:CombinationMethod rdf:type owl:Class ;
+    rdfs:label "Combination method"@en , "Méthode de combinaison"@fr ;
+    skos:definition "How several parallelism dimensions are combined."@en .
+
+exato-wf:DotProduct rdf:type owl:NamedIndividual , exato-wf:CombinationMethod ;
+    rdfs:label "Dot product (zip)"@en , "Produit scalaire (zip)"@fr ;
+    skos:definition "Element i of every dimension goes to job i; all dimensions must have the same length. Single-dimension scatter is a dot product."@en .
+exato-wf:NestedCrossProduct rdf:type owl:NamedIndividual , exato-wf:CombinationMethod ;
+    rdfs:label "Nested cross product"@en , "Produit cartésien imbriqué"@fr ;
+    skos:definition "All combinations; outputs are nested arrays following dimension order."@en .
+exato-wf:FlatCrossProduct rdf:type owl:NamedIndividual , exato-wf:CombinationMethod ;
+    rdfs:label "Flat cross product"@en , "Produit cartésien aplati"@fr ;
+    skos:definition "All combinations; outputs are a single flat array."@en .
+
+[] rdf:type owl:AllDifferent ;
+   owl:distinctMembers ( exato-wf:DotProduct exato-wf:NestedCrossProduct exato-wf:FlatCrossProduct ) .
+
+exato-wf:Condition rdf:type owl:Class ;
+    rdfs:label "Condition"@en , "Condition"@fr ;
+    skos:definition "A guard on a WorkflowStep: the step runs only if its Expression evaluates to true. Otherwise its outputs are null and its StepRun, if recorded, has status SkippedStatus."@en ,
+                    "Une garde sur une étape : l'étape ne s'exécute que si son Expression est vraie. Sinon ses sorties sont nulles et son StepRun éventuel a le statut SkippedStatus."@fr ;
+    rdfs:comment "Maps to CWL v1.2 'when', Nextflow 'when:', Airflow branching."@en .
+
+
+#################################################################
+#    3.8 Execution requirements
+#################################################################
+
+exato-wf:ExecutionRequirement rdf:type owl:Class ;
+    rdfs:label "Execution requirement"@en , "Exigence d'exécution"@fr ;
+    skos:definition "Something a Process or WorkflowStep needs in order to run correctly: compute resources, software environment, environment variables, staged files, network access, caching policy, or engine capabilities. Linked as mandatory (exato-wf:hasExecutionRequirement) or advisory (exato-wf:hasExecutionHint)."@en ,
+                    "Ce dont un Processus ou une étape a besoin pour s'exécuter correctement : ressources de calcul, environnement logiciel, variables d'environnement, fichiers préparés, accès réseau, politique de cache, capacités du moteur. Lié comme obligatoire (hasExecutionRequirement) ou indicatif (hasExecutionHint)."@fr ;
+    rdfs:comment "Requirements declared on a Workflow apply to its steps unless overridden (CWL semantics). The knowledge graph records them where they are declared; translators may materialise the inheritance."@en .
+
+# --- Compute resources ------------------------------------------------------
+
+exato-wf:ResourceRequest rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:ExecutionRequirement ;
+    rdfs:label "Resource request"@en , "Demande de ressources"@fr ;
+    skos:definition "A set of ResourceQuantity entries (cores, memory, disk, GPUs, walltime, nodes, MPI processes...)."@en ,
+                    "Un ensemble de quantités de ressources (cœurs, mémoire, disque, GPU, temps, nœuds, processus MPI...)."@fr ;
+    rdfs:comment "Maps to CWL ResourceRequirement / ToolTimeLimit / MPIRequirement / CUDARequirement, Nextflow cpus/memory/time/accelerator, Snakemake threads/resources, Slurm --cpus-per-task/--mem/--time/--gres."@en .
+
+exato-wf:ResourceQuantity rdf:type owl:Class ;
+    rdfs:label "Resource quantity"@en , "Quantité de ressource"@fr ;
+    skos:definition "A requested amount of one ResourceKind, as a minimum and/or maximum in the kind's canonical unit, or as an Expression when computed at run time."@en .
+
+exato-wf:ResourceKind rdf:type owl:Class ;
+    rdfs:label "Resource kind"@en , "Type de ressource"@fr ;
+    skos:definition "A kind of computational resource, with a canonical unit. Open enumeration."@en .
+
+exato-wf:CPUCores rdf:type owl:NamedIndividual , exato-wf:ResourceKind ;
+    rdfs:label "CPU cores"@en , "Cœurs CPU"@fr ; exato-wf:canonicalUnit "count" .
+exato-wf:Memory rdf:type owl:NamedIndividual , exato-wf:ResourceKind ;
+    rdfs:label "Memory (RAM)"@en , "Mémoire (RAM)"@fr ; exato-wf:canonicalUnit "MiB" .
+exato-wf:TemporaryDisk rdf:type owl:NamedIndividual , exato-wf:ResourceKind ;
+    rdfs:label "Temporary disk"@en , "Disque temporaire"@fr ; exato-wf:canonicalUnit "MiB" .
+exato-wf:OutputDisk rdf:type owl:NamedIndividual , exato-wf:ResourceKind ;
+    rdfs:label "Output disk"@en , "Disque de sortie"@fr ; exato-wf:canonicalUnit "MiB" .
+exato-wf:GPUDevices rdf:type owl:NamedIndividual , exato-wf:ResourceKind ;
+    rdfs:label "GPU devices"@en , "Dispositifs GPU"@fr ; exato-wf:canonicalUnit "count" .
+exato-wf:Walltime rdf:type owl:NamedIndividual , exato-wf:ResourceKind ;
+    rdfs:label "Wall-clock time"@en , "Temps réel écoulé"@fr ; exato-wf:canonicalUnit "s" .
+exato-wf:ComputeNodes rdf:type owl:NamedIndividual , exato-wf:ResourceKind ;
+    rdfs:label "Compute nodes"@en , "Nœuds de calcul"@fr ; exato-wf:canonicalUnit "count" .
+exato-wf:MPIProcesses rdf:type owl:NamedIndividual , exato-wf:ResourceKind ;
+    rdfs:label "MPI processes"@en , "Processus MPI"@fr ; exato-wf:canonicalUnit "count" .
+exato-wf:CPUTime rdf:type owl:NamedIndividual , exato-wf:ResourceKind ;
+    rdfs:label "CPU time"@en , "Temps CPU"@fr ; exato-wf:canonicalUnit "s" ;
+    rdfs:comment "Mainly used for measurements (ResourceMeasurement)."@en .
+exato-wf:EnergyConsumption rdf:type owl:NamedIndividual , exato-wf:ResourceKind ;
+    rdfs:label "Energy consumption"@en , "Consommation d'énergie"@fr ; exato-wf:canonicalUnit "J" ;
+    rdfs:comment "Mainly used for measurements (ResourceMeasurement)."@en .
+
+[] rdf:type owl:AllDifferent ;
+   owl:distinctMembers ( exato-wf:CPUCores exato-wf:Memory exato-wf:TemporaryDisk
+                         exato-wf:OutputDisk exato-wf:GPUDevices exato-wf:Walltime
+                         exato-wf:ComputeNodes exato-wf:MPIProcesses exato-wf:CPUTime
+                         exato-wf:EnergyConsumption ) .
+
+# --- Software environment ---------------------------------------------------
+
+exato-wf:SoftwareEnvironment rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:ExecutionEnvironment , exato-wf:ExecutionRequirement ;
+    rdfs:label "Software environment"@en , "Environnement logiciel"@fr ;
+    skos:definition "The software stack in which a Tool runs: a container image, a Conda environment, environment modules, or a plain list of required packages."@en ,
+                    "La pile logicielle dans laquelle un outil s'exécute : image de conteneur, environnement Conda, modules d'environnement ou liste de paquets requis."@fr ;
+    rdfs:comment "As a requirement it is linked from the plan (hasExecutionRequirement). The environment actually used by a run is linked with exato-wf:usedSoftwareEnvironment, ideally with an immutable identifier (containerDigest, environmentHash)."@en .
+
+exato-wf:Container rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:SoftwareEnvironment ;
+    rdfs:label "Container"@en , "Conteneur"@fr ;
+    skos:definition "A container image providing all software dependencies (Docker/OCI, Apptainer/Singularity, Podman...)."@en ,
+                    "Une image de conteneur fournissant toutes les dépendances logicielles (Docker/OCI, Apptainer/Singularity, Podman...)."@fr .
+
+exato-wf:ContainerEngine rdf:type owl:Class ;
+    rdfs:label "Container engine"@en , "Moteur de conteneurs"@fr ;
+    skos:definition "Technology used to run a container image. Open enumeration."@en .
+
+exato-wf:DockerEngine rdf:type owl:NamedIndividual , exato-wf:ContainerEngine ;
+    rdfs:label "Docker / OCI"@en .
+exato-wf:ApptainerEngine rdf:type owl:NamedIndividual , exato-wf:ContainerEngine ;
+    rdfs:label "Apptainer / Singularity"@en .
+exato-wf:PodmanEngine rdf:type owl:NamedIndividual , exato-wf:ContainerEngine ;
+    rdfs:label "Podman"@en .
+exato-wf:ShifterEngine rdf:type owl:NamedIndividual , exato-wf:ContainerEngine ;
+    rdfs:label "Shifter"@en .
+
+[] rdf:type owl:AllDifferent ;
+   owl:distinctMembers ( exato-wf:DockerEngine exato-wf:ApptainerEngine
+                         exato-wf:PodmanEngine exato-wf:ShifterEngine ) .
+
+exato-wf:CondaEnvironment rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:SoftwareEnvironment ;
+    rdfs:label "Conda environment"@en , "Environnement Conda"@fr ;
+    skos:definition "A software environment managed by Conda/Mamba, described by an environment file and/or a list of packages."@en ,
+                    "Un environnement logiciel géré par Conda/Mamba, décrit par un fichier d'environnement et/ou une liste de paquets."@fr .
+
+exato-wf:EnvironmentModules rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:SoftwareEnvironment ;
+    rdfs:label "Environment modules"@en , "Modules d'environnement"@fr ;
+    skos:definition "A set of HPC environment modules (Lmod / Environment Modules) to load before running (exato-wf:moduleName)."@en ,
+                    "Un ensemble de modules d'environnement HPC (Lmod) à charger avant l'exécution."@fr .
+
+exato-wf:PackageList rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:SoftwareEnvironment ;
+    rdfs:label "Package list"@en , "Liste de paquets"@fr ;
+    skos:definition "A list of required SoftwarePackages without prescribing how they are installed (package manager, Spack, modules, container...)."@en ;
+    rdfs:comment "Maps to CWL SoftwareRequirement."@en .
+
+exato-wf:SoftwarePackage rdf:type owl:Class ;
+    rdfs:label "Software package"@en , "Paquet logiciel"@fr ;
+    skos:definition "A named software package with acceptable versions and optional identifiers (bio.tools, Conda, Spack, RRID, SciCrunch...)."@en ,
+                    "Un paquet logiciel nommé, avec ses versions acceptables et des identifiants optionnels."@fr .
+
+# --- Other requirements -----------------------------------------------------
+
+exato-wf:EnvironmentVariableSet rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:ExecutionRequirement ;
+    rdfs:label "Environment variable set"@en , "Ensemble de variables d'environnement"@fr ;
+    skos:definition "A set of environment variables (exato-wf:definesVariable) to define in the tool's runtime environment."@en .
+
+exato-wf:EnvironmentVariable rdf:type owl:Class ;
+    rdfs:label "Environment variable"@en , "Variable d'environnement"@fr ;
+    skos:definition "A name/value pair. The value may contain an expression of the source language (e.g. CWL '$(inputs.x)'), interpreted with the Process's exato-wf:defaultExpressionLanguage."@en .
+
+exato-wf:WorkDirectoryStaging rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:ExecutionRequirement ;
+    rdfs:label "Work directory staging"@en , "Préparation du répertoire de travail"@fr ;
+    skos:definition "Files or directories to create or stage in the working directory before the tool runs (exato-wf:hasStagedEntry)."@en ;
+    rdfs:comment "Maps to CWL InitialWorkDirRequirement, Nextflow 'stageInMode'/templates."@en .
+
+exato-wf:StagedEntry rdf:type owl:Class ;
+    rdfs:label "Staged entry"@en , "Entrée préparée"@fr ;
+    skos:definition "One entry of a WorkDirectoryStaging: a target name, and either literal content, a reference to an input parameter, or an Expression; optionally writable."@en .
+
+exato-wf:NetworkAccessRequirement rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:ExecutionRequirement ;
+    rdfs:label "Network access requirement"@en , "Exigence d'accès réseau"@fr ;
+    skos:definition "Declares whether the tool needs outbound network access at run time (exato-wf:networkAccessAllowed)."@en ;
+    rdfs:comment "Important on HPC compute nodes, which often have no outbound network."@en .
+
+exato-wf:CachingPolicy rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:ExecutionRequirement ;
+    rdfs:label "Caching policy"@en , "Politique de cache"@fr ;
+    skos:definition "Whether results of previous runs with identical inputs may be reused (exato-wf:reuseEnabled)."@en ;
+    rdfs:comment "Maps to CWL WorkReuse, Nextflow 'cache', Snakemake 'cache: True'."@en .
+
+exato-wf:EngineCapabilityRequirement rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:ExecutionRequirement ;
+    rdfs:label "Engine capability requirement"@en , "Exigence de capacité du moteur"@fr ;
+    skos:definition "Declares that the executing WMS must support a given EngineCapability (exato-wf:requiresCapability). A translator compares it with the target WMS's exato-wf:supportsCapability."@en ,
+                    "Déclare que le WMS exécutant doit supporter une capacité donnée ; un traducteur la compare aux capacités du WMS cible."@fr .
+
+exato-wf:EngineCapability rdf:type owl:Class ;
+    rdfs:label "Engine capability"@en , "Capacité du moteur"@fr ;
+    skos:definition "A feature a WMS may or may not support. Open enumeration."@en .
+
+exato-wf:ScatterCapability rdf:type owl:NamedIndividual , exato-wf:EngineCapability ;
+    rdfs:label "Scatter / map"@en .
+exato-wf:SubworkflowCapability rdf:type owl:NamedIndividual , exato-wf:EngineCapability ;
+    rdfs:label "Nested sub-workflows"@en .
+exato-wf:ConditionalCapability rdf:type owl:NamedIndividual , exato-wf:EngineCapability ;
+    rdfs:label "Conditional steps"@en .
+exato-wf:MultipleInputCapability rdf:type owl:NamedIndividual , exato-wf:EngineCapability ;
+    rdfs:label "Multiple sources per input"@en .
+exato-wf:StepInputExpressionCapability rdf:type owl:NamedIndividual , exato-wf:EngineCapability ;
+    rdfs:label "Step-level value expressions"@en .
+exato-wf:InlineExpressionCapability rdf:type owl:NamedIndividual , exato-wf:EngineCapability ;
+    rdfs:label "Inline expressions (e.g. JavaScript)"@en .
+exato-wf:ShellCommandCapability rdf:type owl:NamedIndividual , exato-wf:EngineCapability ;
+    rdfs:label "Shell interpretation of the command line"@en .
+exato-wf:LoopCapability rdf:type owl:NamedIndividual , exato-wf:EngineCapability ;
+    rdfs:label "Loops / iteration"@en .
+
+[] rdf:type owl:AllDifferent ;
+   owl:distinctMembers ( exato-wf:ScatterCapability exato-wf:SubworkflowCapability
+                         exato-wf:ConditionalCapability exato-wf:MultipleInputCapability
+                         exato-wf:StepInputExpressionCapability exato-wf:InlineExpressionCapability
+                         exato-wf:ShellCommandCapability exato-wf:LoopCapability ) .
+
+
+#################################################################
+#    3.9 Workflow languages
+#################################################################
+
+exato-wf:WorkflowLanguage rdf:type owl:Class ;
+    rdfs:label "Workflow language"@en , "Langage de workflow"@fr ;
+    skos:definition "The language or DSL in which a Process was originally written. Open enumeration."@en ,
+                    "Le langage ou DSL dans lequel un Processus a été écrit à l'origine."@fr .
+
+exato-wf:CWL rdf:type owl:NamedIndividual , exato-wf:WorkflowLanguage ;
+    rdfs:label "Common Workflow Language"@en ; rdfs:seeAlso <https://www.commonwl.org/> .
+exato-wf:Nextflow rdf:type owl:NamedIndividual , exato-wf:WorkflowLanguage ;
+    rdfs:label "Nextflow DSL"@en .
+exato-wf:Snakemake rdf:type owl:NamedIndividual , exato-wf:WorkflowLanguage ;
+    rdfs:label "Snakemake"@en .
+exato-wf:WDL rdf:type owl:NamedIndividual , exato-wf:WorkflowLanguage ;
+    rdfs:label "Workflow Description Language"@en .
+exato-wf:GalaxyWorkflowFormat rdf:type owl:NamedIndividual , exato-wf:WorkflowLanguage ;
+    rdfs:label "Galaxy workflow format"@en .
+exato-wf:AirflowDAG rdf:type owl:NamedIndividual , exato-wf:WorkflowLanguage ;
+    rdfs:label "Apache Airflow DAG (Python)"@en .
+exato-wf:Parsl rdf:type owl:NamedIndividual , exato-wf:WorkflowLanguage ;
+    rdfs:label "Parsl (Python)"@en .
+exato-wf:AiiDA rdf:type owl:NamedIndividual , exato-wf:WorkflowLanguage ;
+    rdfs:label "AiiDA workflows (Python)"@en .
+
+[] rdf:type owl:AllDifferent ;
+   owl:distinctMembers ( exato-wf:CWL exato-wf:Nextflow exato-wf:Snakemake exato-wf:WDL
+                         exato-wf:GalaxyWorkflowFormat exato-wf:AirflowDAG
+                         exato-wf:Parsl exato-wf:AiiDA ) .
+
+
+###############################################################################
+###############################################################################
+##
+##   PART B — AGENTS
+##
+###############################################################################
+###############################################################################
+
+exato-wf:WorkflowEngine rdf:type owl:Class ;
+    rdfs:subClassOf wfprov:WorkflowEngine , prov:SoftwareAgent ;
+    rdfs:label "Workflow engine"@en , "Moteur de flux de travail"@fr ;
+    skos:definition "A software system that interprets, orchestrates, schedules and manages the execution of workflows (e.g. cwltool, Toil, Nextflow, Snakemake, Airflow)."@en ,
+                    "Un système logiciel qui interprète, orchestre, planifie et gère l'exécution des workflows (par ex. cwltool, Toil, Nextflow, Snakemake, Airflow)."@fr ;
+    rdfs:comment "Link a run to its engine with wfprov:wasEnactedBy (subproperty of prov:wasAssociatedWith). Declare the languages and capabilities it supports with exato-wf:supportsLanguage and exato-wf:supportsCapability."@en .
+
+exato-wf:SoftwareTool rdf:type owl:Class ;
+    rdfs:subClassOf prov:SoftwareAgent ;
+    rdfs:label "Software tool"@en , "Outil logiciel"@fr ;
+    skos:definition "A scientific software application, library, script or utility (e.g. samtools, VASP, LAMMPS), as an agent in provenance."@en ,
+                    "Une application logicielle scientifique, bibliothèque, script ou utilitaire (par ex. samtools, VASP, LAMMPS), en tant qu'agent de provenance."@fr ;
+    rdfs:comment "Distinct from exato-wf:Tool: a Tool is a workflow-level description of HOW to invoke software; a SoftwareTool is the software itself. Link them with exato-wf:usesTool."@en .
+
+
+###############################################################################
+###############################################################################
+##
+##   PART C — RUN LAYER (retrospective provenance)
+##
+###############################################################################
+###############################################################################
+
+exato-wf:ProcessRun rdf:type owl:Class ;
+    rdfs:subClassOf wfprov:ProcessRun , prov:Activity ;
+    rdfs:label "Process run"@en , "Exécution de processus"@fr ;
+    skos:definition "An execution of a Process or WorkflowStep that actually happened (or is happening), with its timing, status, agent, environment, consumed and produced data."@en ,
+                    "Une exécution effective d'un Processus ou d'une étape, avec sa chronologie, son statut, son agent, son environnement, les données consommées et produites."@fr ;
+    rdfs:comment "Use prov:startedAtTime / prov:endedAtTime for timing, exato-wf:hasStatus for status, wfprov:wasEnactedBy for the engine, exato-wf:isRunOf for the plan, exato-wf:isPartOfRun for nesting, and the PROV qualified pattern (prov:qualifiedUsage / prov:qualifiedGeneration with prov:hadRole pointing to the Parameter) for parameter bindings."@en .
+
+exato-wf:WorkflowRun rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:ProcessRun , wfprov:WorkflowRun ;
+    rdfs:label "Workflow run"@en , "Exécution de workflow"@fr ;
+    skos:definition "An execution of a Workflow."@en , "Une exécution d'un Workflow."@fr .
+
+exato-wf:StepRun rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:ProcessRun ;
+    rdfs:label "Step run"@en , "Exécution d'étape"@fr ;
+    skos:definition "The execution of one WorkflowStep within one WorkflowRun. If the step is parallelised, the StepRun groups several Jobs (exato-wf:isPartOfRun)."@en ,
+                    "L'exécution d'une étape dans une exécution de workflow ; si l'étape est parallélisée, elle regroupe plusieurs Jobs."@fr .
+
+exato-wf:Job rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:ProcessRun ;
+    rdfs:label "Job"@en , "Tâche"@fr ;
+    skos:definition "An atomic execution unit: one scatter element, one retry attempt, or one scheduler job (e.g. a Slurm job). Carries the rendered command line, exit code, scheduler job id and resource measurements."@en ,
+                    "Une unité d'exécution atomique : un élément de scatter, une tentative, ou un job d'ordonnanceur (par ex. Slurm). Porte la ligne de commande rendue, le code de sortie, l'identifiant de job et les mesures de ressources."@fr .
+
+exato-wf:ExecutionStatus rdf:type owl:Class ;
+    owl:oneOf ( exato-wf:QueuedStatus exato-wf:RunningStatus exato-wf:CompletedStatus
+                exato-wf:FailedStatus exato-wf:CancelledStatus exato-wf:SkippedStatus ) ;
+    rdfs:label "Execution status"@en , "Statut d'exécution"@fr ;
+    skos:definition "Enumerated states of a ProcessRun."@en ,
+                    "États énumérés d'une exécution."@fr .
+
+exato-wf:QueuedStatus rdf:type owl:NamedIndividual , exato-wf:ExecutionStatus ;
+    rdfs:label "Queued"@en , "En attente"@fr ;
+    skos:definition "Submitted and waiting for resources."@en , "Soumis et en attente de ressources."@fr .
+exato-wf:RunningStatus rdf:type owl:NamedIndividual , exato-wf:ExecutionStatus ;
+    rdfs:label "Running"@en , "En cours"@fr ;
+    skos:definition "Currently executing."@en , "En cours d'exécution."@fr .
+exato-wf:CompletedStatus rdf:type owl:NamedIndividual , exato-wf:ExecutionStatus ;
+    rdfs:label "Completed"@en , "Terminé"@fr ;
+    skos:definition "Finished successfully."@en , "Terminé avec succès."@fr .
+exato-wf:FailedStatus rdf:type owl:NamedIndividual , exato-wf:ExecutionStatus ;
+    rdfs:label "Failed"@en , "Échoué"@fr ;
+    skos:definition "Terminated because of an error."@en , "Terminé en raison d'une erreur."@fr .
+exato-wf:CancelledStatus rdf:type owl:NamedIndividual , exato-wf:ExecutionStatus ;
+    rdfs:label "Cancelled"@en , "Annulé"@fr ;
+    skos:definition "Stopped by a user or the system before completion."@en , "Arrêté par un utilisateur ou le système avant la fin."@fr .
+exato-wf:SkippedStatus rdf:type owl:NamedIndividual , exato-wf:ExecutionStatus ;
+    rdfs:label "Skipped"@en , "Ignoré"@fr ;
+    skos:definition "Not executed because its Condition evaluated to false (or an upstream dependency failed under a skip policy)."@en ,
+                    "Non exécuté car sa Condition était fausse (ou une dépendance amont a échoué)."@fr .
+
+[] rdf:type owl:AllDifferent ;
+   owl:distinctMembers ( exato-wf:QueuedStatus exato-wf:RunningStatus exato-wf:CompletedStatus
+                         exato-wf:FailedStatus exato-wf:CancelledStatus exato-wf:SkippedStatus ) .
+
+exato-wf:ResourceMeasurement rdf:type owl:Class ;
+    rdfs:label "Resource measurement"@en , "Mesure de ressource"@fr ;
+    skos:definition "A measured resource consumption of a ProcessRun (e.g. peak memory, total CPU time, energy), in the canonical unit of its ResourceKind, with a statistic."@en ,
+                    "Une consommation de ressource mesurée pour une exécution (par ex. mémoire maximale, temps CPU total, énergie), dans l'unité canonique de son type, avec une statistique."@fr .
+
+exato-wf:MeasurementStatistic rdf:type owl:Class ;
+    rdfs:label "Measurement statistic"@en , "Statistique de mesure"@fr ;
+    skos:definition "How a measured value aggregates over the run."@en .
+
+exato-wf:PeakValue rdf:type owl:NamedIndividual , exato-wf:MeasurementStatistic ;
+    rdfs:label "Peak"@en , "Maximum"@fr .
+exato-wf:TotalValue rdf:type owl:NamedIndividual , exato-wf:MeasurementStatistic ;
+    rdfs:label "Total"@en , "Total"@fr .
+exato-wf:MeanValue rdf:type owl:NamedIndividual , exato-wf:MeasurementStatistic ;
+    rdfs:label "Mean"@en , "Moyenne"@fr .
+exato-wf:AllocatedValue rdf:type owl:NamedIndividual , exato-wf:MeasurementStatistic ;
+    rdfs:label "Allocated"@en , "Alloué"@fr ;
+    skos:definition "Amount granted by the scheduler (may differ from the request)."@en .
+
+[] rdf:type owl:AllDifferent ;
+   owl:distinctMembers ( exato-wf:PeakValue exato-wf:TotalValue exato-wf:MeanValue exato-wf:AllocatedValue ) .
+
+
+###############################################################################
+###############################################################################
+##
+##   PART D — DATA ARTIFACTS
+##
+###############################################################################
+###############################################################################
+
+exato-wf:DataArtifact rdf:type owl:Class ;
+    rdfs:subClassOf prov:Entity , wfprov:Artifact ;
+    rdfs:label "Data artifact"@en , "Artefact de données"@fr ;
+    skos:definition "A concrete data value (file, directory, scalar, collection) consumed or produced by a ProcessRun."@en ,
+                    "Une valeur de données concrète (fichier, répertoire, scalaire, collection) consommée ou produite par une exécution."@fr ;
+    rdfs:comment "Provenance: exato-wf:wasGeneratedBy (-> ProcessRun), exato-wf:wasUsedBy (-> ProcessRun), exato-wf:wasDerivedFrom (-> DataArtifact). Parameter roles via the PROV qualified pattern (prov:qualifiedUsage / prov:qualifiedGeneration with prov:hadRole pointing to the Parameter)."@en .
+
+exato-wf:FileArtifact rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:DataArtifact ;
+    rdfs:label "File artifact"@en , "Artefact fichier"@fr ;
+    skos:definition "A file."@en .
+
+exato-wf:DirectoryArtifact rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:DataArtifact ;
+    rdfs:label "Directory artifact"@en , "Artefact répertoire"@fr ;
+    skos:definition "A directory (its listing may be described with prov:hadMember)."@en .
+
+exato-wf:ValueArtifact rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:DataArtifact ;
+    rdfs:label "Value artifact"@en , "Artefact valeur"@fr ;
+    skos:definition "A scalar or JSON-encodable value (number, string, boolean, record) passed between steps (exato-wf:artifactValue)."@en .
+
+exato-wf:ArtifactCollection rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:DataArtifact , prov:Collection ;
+    rdfs:label "Artifact collection"@en , "Collection d'artefacts"@fr ;
+    skos:definition "An ordered array of artifacts (e.g. the File[] output of a scattered step). Order is given by CollectionElement nodes. prov:hadMember SHOULD also be asserted for PROV tools."@en .
+
+exato-wf:CollectionElement rdf:type owl:Class ;
+    rdfs:label "Collection element"@en , "Élément de collection"@fr ;
+    skos:definition "Position of one artifact inside an ArtifactCollection (exato-wf:sequenceIndex + exato-wf:hasElementArtifact)."@en .
+
+
+###############################################################################
+###############################################################################
+##
+##   PART E — INFRASTRUCTURE
+##
+###############################################################################
+###############################################################################
+
+exato-wf:ExecutionEnvironment rdf:type owl:Class ;
+    rdfs:label "Execution environment"@en , "Environnement d'exécution"@fr ;
+    skos:definition "The context in which a workflow or step executes: compute infrastructure and/or software environment."@en ,
+                    "Le contexte dans lequel un workflow ou une étape s'exécute : infrastructure de calcul et/ou environnement logiciel."@fr .
+
+exato-wf:ComputeInfrastructure rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:ExecutionEnvironment ;
+    rdfs:label "Compute infrastructure"@en , "Infrastructure de calcul"@fr ;
+    skos:definition "The hardware/platform side of an execution environment."@en .
+
+exato-wf:LocalMachine rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:ComputeInfrastructure ;
+    rdfs:label "Local machine"@en , "Machine locale"@fr ;
+    skos:definition "A local workstation or laptop."@en , "Un poste de travail ou portable local."@fr .
+
+exato-wf:HPCEnvironment rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:ComputeInfrastructure ,
+        [ rdf:type owl:Restriction ;
+          owl:onProperty exato-wf:requiresResourceType ;
+          owl:allValuesFrom hpc:HardwareModel ] ;
+    rdfs:label "HPC environment"@en , "Environnement HPC"@fr ;
+    skos:definition "A high-performance computing system with a batch scheduler, parallel runtimes and specialised compute resources."@en ,
+                    "Un système de calcul haute performance avec ordonnanceur, runtimes parallèles et ressources spécialisées."@fr ;
+    rdfs:comment "Machines are described in detail with the Exa-AToW HPC ontology (load hpc.ttl alongside your data): every hpc:Supercomputer is an exato-wf:HPCEnvironment (see Part E.2)."@en ,
+                 "Les machines sont décrites en détail avec l'ontologie HPC Exa-AToW (charger hpc.ttl avec les données) : tout hpc:Supercomputer est un exato-wf:HPCEnvironment (voir partie E.2)."@fr .
+
+exato-wf:CloudEnvironment rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:ComputeInfrastructure ;
+    rdfs:label "Cloud environment"@en , "Environnement cloud"@fr ;
+    skos:definition "Cloud execution context (VMs, managed batch services, Kubernetes, serverless)."@en ,
+                    "Contexte d'exécution cloud (VM, services batch gérés, Kubernetes, serverless)."@fr .
+
+
+#################################################################
+#    E.2 HPC integration — links to the Exa-AToW HPC ontology
+#        (hpc: https://w3id.org/Exa-AToW/hpc#, referenced, not imported)
+#
+#    Run layer only: where a run actually executed and with what installed
+#    software, and where its outputs were written. Every term has a concrete
+#    data source when runs are captured on the HPC system:
+#      ranOnSupercomputer     <- machine where the job was submitted
+#      ranInPartition         <- Slurm accounting (sacct: Partition)
+#      ranOnNodeType          <- sacct NodeList, matched to hpc:ComputeNode types
+#      loadedSoftwareVersion  <- 'module list' in the job environment
+#      storedOn               <- output paths ($SCRATCH, $WORK, $STORE...)
+#    The scheduler job id goes in exato-wf:schedulerJobId (Part J.8).
+#
+#    Requested placement (partition, QoS, account...) is NOT modelled in the
+#    plan layer: workflow definitions (e.g. CWL) do not contain it; it lives in
+#    engine / site configuration. Add it later only if a real data source needs it.
+#
+#    Note: hpc:ComputeNode instances are node types / configurations
+#    (hpc:usesNodeType), hence ranOnNodeType rather than a link to a node.
+#################################################################
+
+# Every supercomputer described in the HPC ontology is an HPC execution environment,
+# so it can be used directly as the execution environment of a run.
+hpc:Supercomputer rdfs:subClassOf exato-wf:HPCEnvironment .
+
+exato-wf:ranOnSupercomputer rdf:type owl:ObjectProperty ;
+    rdfs:subPropertyOf exato-wf:hasExecutionEnvironment , exato-wf:executedOnResource ;
+    rdfs:domain exato-wf:ProcessRun ;
+    rdfs:range hpc:Supercomputer ;
+    rdfs:label "ran on supercomputer"@en , "exécuté sur le supercalculateur"@fr ;
+    skos:definition "Supercomputer on which the run executed."@en ,
+                    "Supercalculateur sur lequel l'exécution a eu lieu."@fr .
+
+exato-wf:ranInPartition rdf:type owl:ObjectProperty ;
+    rdfs:subPropertyOf exato-wf:executedOnResource ;
+    rdfs:domain exato-wf:ProcessRun ;
+    rdfs:range hpc:Partition ;
+    rdfs:label "ran in partition"@en , "exécuté dans la partition"@fr ;
+    skos:definition "Scheduler partition in which the run executed (e.g. from Slurm accounting)."@en ,
+                    "Partition de l'ordonnanceur dans laquelle l'exécution a eu lieu."@fr .
+
+exato-wf:ranOnNodeType rdf:type owl:ObjectProperty ;
+    rdfs:subPropertyOf exato-wf:executedOnResource ;
+    rdfs:domain exato-wf:ProcessRun ;
+    rdfs:range hpc:ComputeNode ;
+    rdfs:label "ran on node type"@en , "exécuté sur le type de nœud"@fr ;
+    skos:definition "Node configuration (hpc:ComputeNode used as a node type) on which the run executed."@en ,
+                    "Configuration de nœud sur laquelle l'exécution a eu lieu."@fr .
+
+exato-wf:loadedSoftwareVersion rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:ProcessRun ;
+    rdfs:range hpc:SoftwareVersion ;
+    rdfs:label "loaded software version"@en , "version logicielle chargée"@fr ;
+    skos:definition "Installed software version (module) actually loaded by the run. Together with usedSoftwareEnvironment (containers, Conda) it records the full software stack used."@en ,
+                    "Version logicielle installée (module) effectivement chargée par l'exécution."@fr .
+
+exato-wf:storedOn rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:DataArtifact ;
+    rdfs:range hpc:StorageMount ;
+    rdfs:label "stored on"@en , "stocké sur"@fr ;
+    skos:definition "Storage space where the artifact was written ($SCRATCH, $WORK, $STORE...)."@en ,
+                    "Espace de stockage où l'artefact a été écrit."@fr ;
+    rdfs:comment "If the mount has hpc:isPurged true, the artifact may disappear: FAIR outputs should also have accessURL or doi pointing to a durable copy."@en .
+
+
+###############################################################################
+###############################################################################
+##
+##   PART F — SCIENTIFIC CONTEXT (link to materials-science ontologies)
+##
+###############################################################################
+###############################################################################
+
+exato-wf:ScientificIntent rdf:type owl:Class ;
+    rdfs:subClassOf prov:Plan ;
+    rdfs:label "Scientific intent"@en , "Intention scientifique"@fr ;
+    skos:definition "High-level scientific objective motivating a workflow."@en ,
+                    "Objectif scientifique de haut niveau motivant un workflow."@fr .
+
+
+###############################################################################
+###############################################################################
+##
+##   PART G — METADATA
+##
+###############################################################################
+###############################################################################
+
+exato-wf:WorkflowMetadata rdf:type owl:Class ;
+    rdfs:label "Workflow metadata"@en , "Métadonnées du flux de travail"@fr ;
+    skos:definition "Metadata entities describing contextual, provenance or evaluative aspects of workflows, their components and results."@en .
+
+exato-wf:DataProvenance rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:WorkflowMetadata , prov:Bundle ;
+    rdfs:label "Provenance record"@en , "Enregistrement de provenance"@fr ;
+    skos:definition "A named set of provenance statements (a PROV bundle), e.g. the provenance graph exported for one WorkflowRun, so it can itself be attributed, versioned and cited."@en ,
+                    "Un ensemble nommé d'énoncés de provenance (bundle PROV), par ex. le graphe de provenance exporté pour une exécution, afin qu'il puisse être attribué, versionné et cité."@fr .
+
+exato-wf:FAIRCompliance rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:WorkflowMetadata ;
+    rdfs:label "FAIR compliance"@en , "Conformité aux principes FAIR"@fr ;
+    skos:definition "An evaluation or certification of the extent to which a workflow and its outputs follow the FAIR principles."@en ,
+                    "Une évaluation ou certification de la conformité d'un workflow et de ses sorties aux principes FAIR."@fr .
+
+
+###############################################################################
+###############################################################################
+##
+##   PART H — WORKFLOW CHARACTERISATION (design & execution properties,
+##            after Suter et al.). Unchanged vocabulary; enumerations are now
+##            declared pairwise distinct (owl:AllDifferent).
+##
+###############################################################################
+###############################################################################
+
+exato-wf:WorkflowProperty rdf:type owl:Class ;
+    rdfs:label "Workflow property"@en , "Propriété du flux de travail"@fr ;
+    skos:definition "A structural, execution or data-management characteristic of a workflow or of a WMS."@en ,
+                    "Une caractéristique structurelle, d'exécution ou de gestion des données d'un workflow ou d'un WMS."@fr ;
+    rdfs:comment "The has* properties linking to these values accept a Workflow or a WorkflowEngine as subject, since several characteristics (execution control, data storage, transport) are properties of the system rather than of a particular workflow."@en .
+
+exato-wf:AbstractionLevel rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:WorkflowProperty ;
+    owl:oneOf ( exato-wf:Abstract exato-wf:Concrete exato-wf:Implicit exato-wf:Intermediate ) ;
+    rdfs:label "Abstraction level"@en , "Niveau d'abstraction"@fr ;
+    skos:definition "The conceptual level at which the workflow is defined: implicit (code-level), abstract (logical steps), intermediate, or concrete (fully specified execution plan)."@en ,
+                    "Le niveau conceptuel auquel le workflow est défini : implicite (code), abstrait (étapes logiques), intermédiaire ou concret (plan d'exécution entièrement spécifié)."@fr .
+
+exato-wf:CompositionMethod rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:WorkflowProperty ;
+    owl:oneOf ( exato-wf:SchemaBased exato-wf:APIDriven exato-wf:GUIBased ) ;
+    rdfs:label "Composition method"@en , "Méthode de composition"@fr ;
+    skos:definition "How a workflow is described and assembled: schema-based (structured text: XML, JSON, YAML, DSL, ad hoc or standard such as CWL), API-driven (programming API or template engine), or GUI-based."@en ,
+                    "Comment un workflow est décrit et assemblé : basé sur un schéma (fichiers texte structurés, ad hoc ou standard comme CWL), piloté par API, ou basé sur une interface graphique."@fr .
+
+exato-wf:Coupling rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:WorkflowProperty ;
+    owl:oneOf ( exato-wf:TightCoupling exato-wf:LooseCoupling ) ;
+    rdfs:label "Coupling"@en , "Couplage"@fr ;
+    skos:definition "Degree of dependency between workflow components: tight (strong interdependence, synchronous execution) or loose (modular, flexible)."@en ,
+                    "Degré de dépendance entre composants : fort (interdépendance, exécution synchrone) ou faible (modulaire, flexible)."@fr .
+
+exato-wf:DataManagementGranularity rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:WorkflowProperty ;
+    owl:oneOf ( exato-wf:Batch exato-wf:Pipelined exato-wf:Partitioned ) ;
+    rdfs:label "Data management granularity"@en , "Granularité de la gestion des données"@fr ;
+    skos:definition "Granularity at which data operations are handled: batch (full sets), pipelined (record by record), partitioned (groups of records)."@en ,
+                    "Granularité de traitement des données : batch (ensembles complets), pipeline (enregistrement par enregistrement), partitionné (groupes d'enregistrements)."@fr .
+
+exato-wf:DataManagementStorage rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:WorkflowProperty ;
+    owl:oneOf ( exato-wf:InMemory exato-wf:LocalFileSystem exato-wf:ReplicatedStorage
+                exato-wf:TransferTasks exato-wf:SharedFileSystem exato-wf:DistributedStorage ) ;
+    rdfs:label "Data management storage"@en , "Stockage de la gestion des données"@fr ;
+    skos:definition "Storage model used for intermediate data."@en ,
+                    "Modèle de stockage utilisé pour les données intermédiaires."@fr .
+
+exato-wf:DataManagementTransport rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:WorkflowProperty ;
+    owl:oneOf ( exato-wf:StreamBased exato-wf:FileBased ) ;
+    rdfs:label "Data management transport"@en , "Transport de la gestion des données"@fr ;
+    skos:definition "Mechanism used to transfer intermediate data between components: file-based or stream-based."@en ,
+                    "Mécanisme de transfert des données intermédiaires : par fichiers ou par flux."@fr .
+
+exato-wf:DomainSpecificity rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:WorkflowProperty ;
+    owl:oneOf ( exato-wf:GenericWorkflow exato-wf:DomainSpecificWorkflow ) ;
+    rdfs:label "Domain specificity"@en , "Spécificité du domaine"@fr ;
+    skos:definition "Whether the workflow (or WMS) is designed for a specific domain or is domain-agnostic."@en ,
+                    "Indique si le workflow (ou WMS) est conçu pour un domaine spécifique ou agnostique."@fr .
+
+exato-wf:ExecutionControl rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:WorkflowProperty ;
+    owl:oneOf ( exato-wf:ResourceManager exato-wf:Runner exato-wf:Serverless ) ;
+    rdfs:label "Execution control"@en , "Contrôle d'exécution"@fr ;
+    skos:definition "How tasks are executed: runner (the WMS manages resources and execution), resource manager (delegated to an external batch scheduler), or serverless (infrastructure handled by a provider)."@en ,
+                    "Comment les tâches sont exécutées : exécuteur, gestionnaire de ressources externe, ou sans serveur."@fr .
+
+exato-wf:FlowType rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:WorkflowProperty ;
+    owl:oneOf ( exato-wf:TaskBased exato-wf:DataDriven exato-wf:Iterative ) ;
+    rdfs:label "Flow type"@en , "Type de flux"@fr ;
+    skos:definition "Structural nature of the workflow: task-based, data-driven, or iterative."@en ,
+                    "Nature structurelle du workflow : basé sur les tâches, orienté données, ou itératif."@fr .
+
+exato-wf:Granularity rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:WorkflowProperty ;
+    owl:oneOf ( exato-wf:FineGrained exato-wf:CoarseGrained ) ;
+    rdfs:label "Granularity"@en , "Granularité"@fr ;
+    skos:definition "Level of decomposition: from fine-grained functions to coarse-grained sub-workflows or standalone executables."@en ,
+                    "Niveau de décomposition : des fonctions fines aux sous-workflows ou exécutables autonomes."@fr .
+
+exato-wf:Modularity rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:WorkflowProperty ;
+    owl:oneOf ( exato-wf:Flat exato-wf:Hierarchical ) ;
+    rdfs:label "Modularity"@en , "Modularité"@fr ;
+    skos:definition "Flat (single level) or hierarchical (nested sub-workflows)."@en ,
+                    "Plate (un seul niveau) ou hiérarchique (sous-workflows imbriqués)."@fr .
+
+exato-wf:OrchestrationPlanning rdf:type owl:Class ;
+    rdfs:subClassOf exato-wf:WorkflowProperty ;
+    owl:oneOf ( exato-wf:StaticPlanning exato-wf:DynamicPlanning exato-wf:EventDriven ) ;
+    rdfs:label "Orchestration planning"@en , "Planification de l'orchestration"@fr ;
+    skos:definition "How execution is planned: static (before execution), dynamic (adapted during execution) or event-driven (reacting to runtime triggers)."@en ,
+                    "Comment l'exécution est planifiée : statique, dynamique ou pilotée par événements."@fr .
+
+# ----- Canonical individuals -----
+
+exato-wf:SchemaBased rdf:type owl:NamedIndividual , exato-wf:CompositionMethod ;
+    rdfs:label "Schema-based"@en , "Basée sur un schéma"@fr ;
+    skos:definition "Workflows defined in structured text files (XML, JSON, YAML, DSL), ad hoc or standard (e.g. CWL, IWIR, WfFormat)."@en .
+exato-wf:APIDriven rdf:type owl:NamedIndividual , exato-wf:CompositionMethod ;
+    rdfs:label "API-driven"@en , "Pilotée par API"@fr ;
+    skos:definition "Workflows expressed via a programming API or template engine, enabling loops and conditionals."@en .
+exato-wf:GUIBased rdf:type owl:NamedIndividual , exato-wf:CompositionMethod ;
+    rdfs:label "GUI-based"@en , "Basée sur une interface graphique"@fr ;
+    skos:definition "Workflows built visually through a GUI."@en .
+
+exato-wf:Abstract rdf:type owl:NamedIndividual , exato-wf:AbstractionLevel ;
+    rdfs:label "Abstract"@en , "Abstrait"@fr ;
+    skos:definition "Workflow defined as logical steps."@en .
+exato-wf:Concrete rdf:type owl:NamedIndividual , exato-wf:AbstractionLevel ;
+    rdfs:label "Concrete"@en , "Concret"@fr ;
+    skos:definition "Fully specified execution plan."@en .
+exato-wf:Implicit rdf:type owl:NamedIndividual , exato-wf:AbstractionLevel ;
+    rdfs:label "Implicit"@en , "Implicite"@fr ;
+    skos:definition "Workflow defined at code level."@en .
+exato-wf:Intermediate rdf:type owl:NamedIndividual , exato-wf:AbstractionLevel ;
+    rdfs:label "Intermediate"@en , "Intermédiaire"@fr ;
+    skos:definition "Balance between logical steps and initial execution constraints, often platform-agnostic configuration or data-flow specification."@en .
+
+exato-wf:TightCoupling rdf:type owl:NamedIndividual , exato-wf:Coupling ;
+    rdfs:label "Tight coupling"@en , "Couplage fort"@fr .
+exato-wf:LooseCoupling rdf:type owl:NamedIndividual , exato-wf:Coupling ;
+    rdfs:label "Loose coupling"@en , "Couplage faible"@fr .
+
+exato-wf:ResourceManager rdf:type owl:NamedIndividual , exato-wf:ExecutionControl ;
+    rdfs:label "Resource manager"@en , "Gestionnaire de ressources"@fr ;
+    skos:definition "Delegates to an external resource manager / batch scheduler."@en .
+exato-wf:Runner rdf:type owl:NamedIndividual , exato-wf:ExecutionControl ;
+    rdfs:label "Runner"@en , "Exécuteur"@fr ;
+    skos:definition "The WMS manages task execution and resources."@en .
+exato-wf:Serverless rdf:type owl:NamedIndividual , exato-wf:ExecutionControl ;
+    rdfs:label "Serverless"@en , "Sans serveur"@fr ;
+    skos:definition "Infrastructure handled by the provider."@en .
+
+exato-wf:TaskBased rdf:type owl:NamedIndividual , exato-wf:FlowType ;
+    rdfs:label "Task-based"@en , "Basé sur les tâches"@fr .
+exato-wf:DataDriven rdf:type owl:NamedIndividual , exato-wf:FlowType ;
+    rdfs:label "Data-driven"@en , "Orienté données"@fr .
+exato-wf:Iterative rdf:type owl:NamedIndividual , exato-wf:FlowType ;
+    rdfs:label "Iterative"@en , "Itératif"@fr .
+
+exato-wf:FineGrained rdf:type owl:NamedIndividual , exato-wf:Granularity ;
+    rdfs:label "Fine-grained"@en , "Grain fin"@fr .
+exato-wf:CoarseGrained rdf:type owl:NamedIndividual , exato-wf:Granularity ;
+    rdfs:label "Coarse-grained"@en , "Gros grain"@fr .
+
+exato-wf:Flat rdf:type owl:NamedIndividual , exato-wf:Modularity ;
+    rdfs:label "Flat"@en , "Plate"@fr .
+exato-wf:Hierarchical rdf:type owl:NamedIndividual , exato-wf:Modularity ;
+    rdfs:label "Hierarchical"@en , "Hiérarchique"@fr ;
+    rdfs:comment "Nested sub-workflows: a WorkflowStep whose exato-wf:runs target is a Workflow."@en .
+
+exato-wf:StaticPlanning rdf:type owl:NamedIndividual , exato-wf:OrchestrationPlanning ;
+    rdfs:label "Static"@en , "Statique"@fr .
+exato-wf:DynamicPlanning rdf:type owl:NamedIndividual , exato-wf:OrchestrationPlanning ;
+    rdfs:label "Dynamic"@en , "Dynamique"@fr .
+exato-wf:EventDriven rdf:type owl:NamedIndividual , exato-wf:OrchestrationPlanning ;
+    rdfs:label "Event-driven"@en , "Piloté par événements"@fr .
+
+exato-wf:GenericWorkflow rdf:type owl:NamedIndividual , exato-wf:DomainSpecificity ;
+    rdfs:label "Generic"@en , "Générique"@fr .
+exato-wf:DomainSpecificWorkflow rdf:type owl:NamedIndividual , exato-wf:DomainSpecificity ;
+    rdfs:label "Domain-specific"@en , "Spécifique au domaine"@fr .
+
+exato-wf:InMemory rdf:type owl:NamedIndividual , exato-wf:DataManagementStorage ;
+    rdfs:label "In-memory"@en , "En mémoire"@fr .
+exato-wf:LocalFileSystem rdf:type owl:NamedIndividual , exato-wf:DataManagementStorage ;
+    rdfs:label "Local file system"@en , "Système de fichiers local"@fr .
+exato-wf:ReplicatedStorage rdf:type owl:NamedIndividual , exato-wf:DataManagementStorage ;
+    rdfs:label "Replicated storage"@en , "Stockage répliqué"@fr .
+exato-wf:TransferTasks rdf:type owl:NamedIndividual , exato-wf:DataManagementStorage ;
+    rdfs:label "Transfer tasks"@en , "Tâches de transfert"@fr .
+exato-wf:SharedFileSystem rdf:type owl:NamedIndividual , exato-wf:DataManagementStorage ;
+    rdfs:label "Shared file system"@en , "Système de fichiers partagé"@fr .
+exato-wf:DistributedStorage rdf:type owl:NamedIndividual , exato-wf:DataManagementStorage ;
+    rdfs:label "Distributed storage"@en , "Stockage distribué"@fr .
+
+exato-wf:StreamBased rdf:type owl:NamedIndividual , exato-wf:DataManagementTransport ;
+    rdfs:label "Stream-based"@en , "Basé sur flux"@fr .
+exato-wf:FileBased rdf:type owl:NamedIndividual , exato-wf:DataManagementTransport ;
+    rdfs:label "File-based"@en , "Basé sur fichiers"@fr .
+
+exato-wf:Batch rdf:type owl:NamedIndividual , exato-wf:DataManagementGranularity ;
+    rdfs:label "Batch"@en , "Batch"@fr .
+exato-wf:Pipelined rdf:type owl:NamedIndividual , exato-wf:DataManagementGranularity ;
+    rdfs:label "Pipelined"@en , "Pipeline"@fr .
+exato-wf:Partitioned rdf:type owl:NamedIndividual , exato-wf:DataManagementGranularity ;
+    rdfs:label "Partitioned"@en , "Partitionné"@fr .
+
+[] rdf:type owl:AllDifferent ; owl:distinctMembers ( exato-wf:SchemaBased exato-wf:APIDriven exato-wf:GUIBased ) .
+[] rdf:type owl:AllDifferent ; owl:distinctMembers ( exato-wf:Abstract exato-wf:Concrete exato-wf:Implicit exato-wf:Intermediate ) .
+[] rdf:type owl:AllDifferent ; owl:distinctMembers ( exato-wf:TightCoupling exato-wf:LooseCoupling ) .
+[] rdf:type owl:AllDifferent ; owl:distinctMembers ( exato-wf:ResourceManager exato-wf:Runner exato-wf:Serverless ) .
+[] rdf:type owl:AllDifferent ; owl:distinctMembers ( exato-wf:TaskBased exato-wf:DataDriven exato-wf:Iterative ) .
+[] rdf:type owl:AllDifferent ; owl:distinctMembers ( exato-wf:FineGrained exato-wf:CoarseGrained ) .
+[] rdf:type owl:AllDifferent ; owl:distinctMembers ( exato-wf:Flat exato-wf:Hierarchical ) .
+[] rdf:type owl:AllDifferent ; owl:distinctMembers ( exato-wf:StaticPlanning exato-wf:DynamicPlanning exato-wf:EventDriven ) .
+[] rdf:type owl:AllDifferent ; owl:distinctMembers ( exato-wf:GenericWorkflow exato-wf:DomainSpecificWorkflow ) .
+[] rdf:type owl:AllDifferent ; owl:distinctMembers ( exato-wf:InMemory exato-wf:LocalFileSystem exato-wf:ReplicatedStorage
+                                                     exato-wf:TransferTasks exato-wf:SharedFileSystem exato-wf:DistributedStorage ) .
+[] rdf:type owl:AllDifferent ; owl:distinctMembers ( exato-wf:StreamBased exato-wf:FileBased ) .
+[] rdf:type owl:AllDifferent ; owl:distinctMembers ( exato-wf:Batch exato-wf:Pipelined exato-wf:Partitioned ) .
+
+
+###############################################################################
+###############################################################################
+##
+##   PART I — OBJECT PROPERTIES
+##
+###############################################################################
+###############################################################################
+
+# ===== I.1 Workflow structure (plan) =====
+
+exato-wf:hasStep rdf:type owl:ObjectProperty ;
+    rdfs:subPropertyOf wfdesc:hasSubProcess ;
+    owl:inverseOf exato-wf:isPartOfWorkflow ;
+    rdfs:domain exato-wf:Workflow ;
+    rdfs:range exato-wf:WorkflowStep ;
+    rdfs:label "has step"@en , "a une étape"@fr ;
+    skos:definition "Links a Workflow to one of its steps."@en .
+
+exato-wf:isPartOfWorkflow rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:WorkflowStep ;
+    rdfs:range exato-wf:Workflow ;
+    rdfs:label "is part of workflow"@en , "fait partie du flux de travail"@fr ;
+    skos:definition "Inverse of hasStep. Not transitive: to find all steps of nested workflows, use the SPARQL path (exato-wf:hasStep/exato-wf:runs)*/exato-wf:hasStep."@en .
+
+exato-wf:runs rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:WorkflowStep ;
+    rdfs:range exato-wf:Process ;
+    rdfs:label "runs"@en , "exécute"@fr ;
+    skos:definition "Links a WorkflowStep to the Process it executes (a Tool, an AbstractOperation, or a nested Workflow). A step runs at most one Process."@en ;
+    rdfs:comment "Maps to CWL 'run:', Nextflow process/sub-workflow invocation, Snakemake 'module'/'use rule'."@en .
+
+exato-wf:dependsOn rdf:type owl:ObjectProperty , owl:TransitiveProperty ;
+    rdfs:domain exato-wf:WorkflowStep ;
+    rdfs:range exato-wf:WorkflowStep ;
+    rdfs:label "depends on"@en , "dépend de"@fr ;
+    skos:definition "An explicit control dependency: the subject step may start only after the object step completed. Data dependencies are already implied by DataLinks; use this only for dependencies without data (Airflow-style)."@en .
+
+# ===== I.2 Parameters =====
+
+exato-wf:hasInputParameter rdf:type owl:ObjectProperty ;
+    rdfs:subPropertyOf wfdesc:hasInput ;
+    rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( exato-wf:Process exato-wf:WorkflowStep ) ] ;
+    rdfs:range exato-wf:InputParameter ;
+    rdfs:label "has input parameter"@en , "a un paramètre d'entrée"@fr ;
+    skos:definition "Links a Process (tool or workflow) or a WorkflowStep to an input parameter. For steps, the parameter is a StepInput."@en .
+
+exato-wf:hasOutputParameter rdf:type owl:ObjectProperty ;
+    rdfs:subPropertyOf wfdesc:hasOutput ;
+    rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( exato-wf:Process exato-wf:WorkflowStep ) ] ;
+    rdfs:range exato-wf:OutputParameter ;
+    rdfs:label "has output parameter"@en , "a un paramètre de sortie"@fr ;
+    skos:definition "Links a Process or WorkflowStep to an output parameter. For steps, the parameter is a StepOutput."@en .
+
+exato-wf:mapsToParameter rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( exato-wf:StepInput exato-wf:StepOutput ) ] ;
+    rdfs:range exato-wf:Parameter ;
+    rdfs:label "maps to parameter"@en , "correspond au paramètre"@fr ;
+    skos:definition "Links a step port to the parameter of the executed Process that it feeds (StepInput -> InputParameter) or exposes (StepOutput -> OutputParameter)."@en .
+
+exato-wf:hasDataType rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( exato-wf:Parameter exato-wf:RecordField ) ] ;
+    rdfs:range exato-wf:DataType ;
+    rdfs:label "has data type"@en , "a pour type de données"@fr ;
+    skos:definition "The declared type of a parameter or record field."@en .
+
+exato-wf:hasItemType rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:ArrayType ;
+    rdfs:range exato-wf:DataType ;
+    rdfs:label "has item type"@en , "a pour type d'élément"@fr .
+
+exato-wf:hasField rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:RecordType ;
+    rdfs:range exato-wf:RecordField ;
+    rdfs:label "has field"@en , "a pour champ"@fr .
+
+exato-wf:hasMemberType rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:UnionType ;
+    rdfs:range exato-wf:DataType ;
+    rdfs:label "has member type"@en , "a pour type membre"@fr .
+
+exato-wf:hasFormat rdf:type owl:ObjectProperty ;
+    rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( exato-wf:Parameter exato-wf:DataArtifact ) ] ;
+    rdfs:label "has format"@en , "a pour format"@fr ;
+    skos:definition "The data format of a parameter or artifact, as an IRI from a format vocabulary (preferably EDAM, e.g. http://edamontology.org/format_2572 for BAM; or IANA media types)."@en ;
+    rdfs:comment "An IRI, not a string, so that formats can be matched semantically across WMSs."@en .
+
+exato-wf:hasSecondaryFileSpec rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:Parameter ;
+    rdfs:range exato-wf:SecondaryFileSpec ;
+    rdfs:label "has secondary file specification"@en , "a une spécification de fichier secondaire"@fr .
+
+# ===== I.3 Data links =====
+
+exato-wf:hasDataLink rdf:type owl:ObjectProperty ;
+    rdfs:subPropertyOf wfdesc:hasDataLink ;
+    rdfs:domain exato-wf:Workflow ;
+    rdfs:range exato-wf:DataLink ;
+    rdfs:label "has data link"@en , "a un lien de données"@fr .
+
+exato-wf:hasSource rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    owl:inverseOf exato-wf:isSourceOf ;
+    rdfs:domain exato-wf:DataLink ;
+    rdfs:range exato-wf:Parameter ;
+    rdfs:label "has source"@en , "a pour source"@fr ;
+    skos:definition "The parameter data flows from: a StepOutput, or a workflow-level InputParameter."@en .
+
+exato-wf:isSourceOf rdf:type owl:ObjectProperty ;
+    rdfs:label "is source of"@en , "est source de"@fr .
+
+exato-wf:hasSink rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:DataLink ;
+    rdfs:range exato-wf:Parameter ;
+    rdfs:label "has sink"@en , "a pour destination"@fr ;
+    skos:definition "The parameter data flows to: a StepInput, or a workflow-level OutputParameter."@en .
+
+exato-wf:connectsTo rdf:type owl:ObjectProperty ;
+    owl:propertyChainAxiom ( exato-wf:isSourceOf exato-wf:hasSink ) ;
+    rdfs:domain exato-wf:Parameter ;
+    rdfs:range exato-wf:Parameter ;
+    rdfs:label "connects to"@en , "se connecte à"@fr ;
+    skos:definition "Binary shortcut: data flows from the subject parameter to the object parameter. Inferred from DataLinks by a reasoner; may also be asserted for convenience, but the DataLink is the source of truth."@en .
+
+exato-wf:hasMergeMethod rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:Parameter ;
+    rdfs:range exato-wf:MergeMethod ;
+    rdfs:label "has merge method"@en , "a une méthode de fusion"@fr ;
+    skos:definition "On a sink parameter with several incoming DataLinks: how their values are combined."@en .
+
+exato-wf:hasPickValueMethod rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:Parameter ;
+    rdfs:range exato-wf:PickValueMethod ;
+    rdfs:label "has pick-value method"@en , "a une méthode de sélection"@fr .
+
+# ===== I.4 Expressions =====
+
+exato-wf:expressionLanguage rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:Expression ;
+    rdfs:range exato-wf:ExpressionLanguage ;
+    rdfs:label "expression language"@en , "langage d'expression"@fr .
+
+exato-wf:defaultExpressionLanguage rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:Process ;
+    rdfs:range exato-wf:ExpressionLanguage ;
+    rdfs:label "default expression language"@en , "langage d'expression par défaut"@fr ;
+    skos:definition "Language used to interpret the string fields of this Process that may contain expressions (e.g. CWL '$(inputs.x)'); fields whose whole value is code are exato-wf:Expression objects with their own language. Several values are allowed (e.g. CWL with InlineJavascriptRequirement: ParameterReference and ECMAScript)."@en .
+
+exato-wf:hasExpression rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( exato-wf:Condition exato-wf:ExpressionTool ) ] ;
+    rdfs:range exato-wf:Expression ;
+    rdfs:label "has expression"@en , "a pour expression"@fr ;
+    skos:definition "The Expression evaluated by a Condition or ExpressionTool."@en .
+
+exato-wf:hasValueExpression rdf:type owl:ObjectProperty ;
+    rdfs:range exato-wf:Expression ;
+    rdfs:label "has value expression"@en , "a une expression de valeur"@fr ;
+    skos:definition "An Expression computing the value of the subject at run time (CWL 'valueFrom' on a CommandLineBinding or StepInput; a dynamic ResourceQuantity; a computed EnvironmentVariable or StagedEntry)."@en .
+
+exato-wf:hasOutputEvaluation rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:OutputCollection ;
+    rdfs:range exato-wf:Expression ;
+    rdfs:label "has output evaluation"@en , "a une évaluation de sortie"@fr ;
+    skos:definition "Expression post-processing the collected outputs (CWL 'outputEval')."@en .
+
+# ===== I.5 Command line =====
+
+exato-wf:hasBaseCommandToken rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:CommandLineTool ;
+    rdfs:range exato-wf:CommandToken ;
+    rdfs:label "has base command token"@en , "a un jeton de commande de base"@fr .
+
+exato-wf:hasArgument rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:CommandLineTool ;
+    rdfs:range exato-wf:CommandLineBinding ;
+    rdfs:label "has argument"@en , "a un argument"@fr ;
+    skos:definition "A command-line element not tied to an input parameter (fixed literal or computed by an expression)."@en .
+
+exato-wf:hasCommandLineBinding rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:InputParameter ;
+    rdfs:range exato-wf:CommandLineBinding ;
+    rdfs:label "has command-line binding"@en , "a une liaison de ligne de commande"@fr ;
+    skos:definition "How the value of this input parameter is rendered on the tool's command line. Absent means the input is not placed on the command line."@en .
+
+exato-wf:hasOutputCollection rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:OutputParameter ;
+    rdfs:range exato-wf:OutputCollection ;
+    rdfs:label "has output collection"@en , "a une collecte de sortie"@fr .
+
+exato-wf:capturesStream rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:OutputParameter ;
+    rdfs:range exato-wf:StreamKind ;
+    rdfs:label "captures stream"@en , "capture le flux"@fr ;
+    skos:definition "This output is the captured stdout or stderr of the tool (CWL output types 'stdout' / 'stderr')."@en .
+
+exato-wf:referencesParameter rdf:type owl:ObjectProperty ;
+    rdfs:range exato-wf:Parameter ;
+    rdfs:label "references parameter"@en , "fait référence au paramètre"@fr ;
+    skos:definition "Generic link from an element (StagedEntry, CommandLineBinding used as argument) to the parameter whose value it uses."@en .
+
+# ===== I.6 Parallelism and conditions =====
+
+exato-wf:hasParallelism rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:WorkflowStep ;
+    rdfs:range exato-wf:ParallelismSpec ;
+    rdfs:label "has parallelism"@en , "a un parallélisme"@fr .
+
+exato-wf:hasDimension rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:ParallelismSpec ;
+    rdfs:range exato-wf:ParallelismDimension ;
+    rdfs:label "has dimension"@en , "a une dimension"@fr .
+
+exato-wf:overParameter rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:ParallelismDimension ;
+    rdfs:range exato-wf:InputParameter ;
+    rdfs:label "over parameter"@en , "sur le paramètre"@fr ;
+    skos:definition "The (step) input parameter iterated over by this dimension."@en .
+
+exato-wf:hasCombinationMethod rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:ParallelismSpec ;
+    rdfs:range exato-wf:CombinationMethod ;
+    rdfs:label "has combination method"@en , "a une méthode de combinaison"@fr .
+
+exato-wf:hasCondition rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:WorkflowStep ;
+    rdfs:range exato-wf:Condition ;
+    rdfs:label "has condition"@en , "a une condition"@fr .
+
+# ===== I.7 Requirements =====
+
+exato-wf:hasExecutionRequirement rdf:type owl:ObjectProperty ;
+    rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( exato-wf:Process exato-wf:WorkflowStep ) ] ;
+    rdfs:range exato-wf:ExecutionRequirement ;
+    rdfs:label "has execution requirement"@en , "a une exigence d'exécution"@fr ;
+    skos:definition "A requirement that MUST be satisfied for the Process or step to run correctly (CWL 'requirements')."@en .
+
+exato-wf:hasExecutionHint rdf:type owl:ObjectProperty ;
+    rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( exato-wf:Process exato-wf:WorkflowStep ) ] ;
+    rdfs:range exato-wf:ExecutionRequirement ;
+    rdfs:label "has execution hint"@en , "a une indication d'exécution"@fr ;
+    skos:definition "An advisory requirement that the engine SHOULD honour but may ignore (CWL 'hints')."@en .
+
+exato-wf:usesContainer rdf:type owl:ObjectProperty ;
+    rdfs:subPropertyOf exato-wf:hasExecutionRequirement ;
+    rdfs:range exato-wf:Container ;
+    rdfs:label "uses container"@en , "utilise un conteneur"@fr ;
+    skos:definition "Shortcut: the Process or step requires this container."@en .
+
+exato-wf:hasQuantity rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:ResourceRequest ;
+    rdfs:range exato-wf:ResourceQuantity ;
+    rdfs:label "has quantity"@en , "a une quantité"@fr .
+
+exato-wf:ofResourceKind rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( exato-wf:ResourceQuantity exato-wf:ResourceMeasurement ) ] ;
+    rdfs:range exato-wf:ResourceKind ;
+    rdfs:label "of resource kind"@en , "de type de ressource"@fr .
+
+exato-wf:usesContainerEngine rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:Container ;
+    rdfs:range exato-wf:ContainerEngine ;
+    rdfs:label "uses container engine"@en , "utilise le moteur de conteneurs"@fr .
+
+exato-wf:requiresPackage rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:SoftwareEnvironment ;
+    rdfs:range exato-wf:SoftwarePackage ;
+    rdfs:label "requires package"@en , "requiert un paquet"@fr ;
+    skos:definition "A package that must be present in the software environment."@en .
+
+exato-wf:packageProvidesTool rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:SoftwarePackage ;
+    rdfs:range exato-wf:SoftwareTool ;
+    rdfs:label "package provides tool"@en , "le paquet fournit l'outil"@fr .
+
+exato-wf:definesVariable rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:EnvironmentVariableSet ;
+    rdfs:range exato-wf:EnvironmentVariable ;
+    rdfs:label "defines variable"@en , "définit la variable"@fr .
+
+exato-wf:hasStagedEntry rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:WorkDirectoryStaging ;
+    rdfs:range exato-wf:StagedEntry ;
+    rdfs:label "has staged entry"@en , "a une entrée préparée"@fr .
+
+exato-wf:requiresCapability rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:EngineCapabilityRequirement ;
+    rdfs:range exato-wf:EngineCapability ;
+    rdfs:label "requires capability"@en , "requiert la capacité"@fr .
+
+# ===== I.8 Process metadata, software, engines =====
+
+exato-wf:definedInLanguage rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:Process ;
+    rdfs:range exato-wf:WorkflowLanguage ;
+    rdfs:label "defined in language"@en , "défini dans le langage"@fr ;
+    skos:definition "The language in which the source document of this Process was written."@en .
+
+exato-wf:implementsOperation rdf:type owl:ObjectProperty ;
+    rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( exato-wf:Process exato-wf:WorkflowStep ) ] ;
+    rdfs:label "implements operation"@en , "implémente l'opération"@fr ;
+    skos:definition "The kind of operation performed, as an IRI from an operation vocabulary (e.g. an EDAM operation, an OSMO/EMMO process type). Maps to CWL 'intent'."@en .
+
+exato-wf:usesTool rdf:type owl:ObjectProperty ;
+    rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( exato-wf:Process exato-wf:WorkflowStep ) ] ;
+    rdfs:range exato-wf:SoftwareTool ;
+    rdfs:label "uses tool"@en , "utilise l'outil"@fr ;
+    skos:definition "The scientific software invoked by a Tool or step."@en .
+
+exato-wf:usesEngine rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:Workflow ;
+    rdfs:range exato-wf:WorkflowEngine ;
+    rdfs:label "uses engine"@en , "utilise un moteur"@fr ;
+    skos:definition "The WMS the workflow is designed for. The engine that actually executed a run is given by wfprov:wasEnactedBy on the run."@en .
+
+exato-wf:supportsLanguage rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:WorkflowEngine ;
+    rdfs:range exato-wf:WorkflowLanguage ;
+    rdfs:label "supports language"@en , "supporte le langage"@fr .
+
+exato-wf:supportsCapability rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:WorkflowEngine ;
+    rdfs:range exato-wf:EngineCapability ;
+    rdfs:label "supports capability"@en , "supporte la capacité"@fr .
+
+exato-wf:authoredBy rdf:type owl:ObjectProperty ;
+    rdfs:subPropertyOf pav:authoredBy ;
+    rdfs:domain exato-wf:Process ;
+    rdfs:range prov:Agent ;
+    rdfs:label "authored by"@en , "rédigé par"@fr ;
+    skos:definition "An author of the Process definition (replaces the v0.1 redeclaration of pav:authoredBy)."@en .
+
+# ===== I.9 Run layer =====
+
+exato-wf:isRunOf rdf:type owl:ObjectProperty ;
+    rdfs:subPropertyOf wfprov:describedByProcess ;
+    owl:inverseOf exato-wf:hasRun ;
+    rdfs:domain exato-wf:ProcessRun ;
+    rdfs:range [ rdf:type owl:Class ; owl:unionOf ( exato-wf:Process exato-wf:WorkflowStep ) ] ;
+    rdfs:label "is run of"@en , "est une exécution de"@fr ;
+    skos:definition "Links a run to the plan it executed (a WorkflowRun to its Workflow; a StepRun or Job to its WorkflowStep)."@en ;
+    rdfs:comment "Equivalent PROV-O form: the run prov:qualifiedAssociation [ prov:agent <engine> ; prov:hadPlan <process-or-step> ]."@en .
+
+exato-wf:hasRun rdf:type owl:ObjectProperty ;
+    rdfs:label "has run"@en , "a pour exécution"@fr .
+
+exato-wf:isPartOfRun rdf:type owl:ObjectProperty , owl:TransitiveProperty ;
+    rdfs:domain exato-wf:ProcessRun ;
+    rdfs:range exato-wf:ProcessRun ;
+    rdfs:label "is part of run"@en , "fait partie de l'exécution"@fr ;
+    skos:definition "Nesting of runs: Job -> StepRun -> WorkflowRun (-> parent WorkflowRun for sub-workflows). For a StepRun directly inside a WorkflowRun, wfprov:wasPartOfWorkflowRun MAY also be asserted."@en .
+
+exato-wf:hasStatus rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:ProcessRun ;
+    rdfs:range exato-wf:ExecutionStatus ;
+    rdfs:label "has status"@en , "a pour statut"@fr .
+
+exato-wf:hasExecutionEnvironment rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:ProcessRun ;
+    rdfs:range exato-wf:ExecutionEnvironment ;
+    rdfs:label "has execution environment"@en , "a un environnement d'exécution"@fr ;
+    skos:definition "The environment (infrastructure and/or software) in which the run actually took place."@en .
+
+exato-wf:usedSoftwareEnvironment rdf:type owl:ObjectProperty ;
+    rdfs:subPropertyOf exato-wf:hasExecutionEnvironment ;
+    rdfs:range exato-wf:SoftwareEnvironment ;
+    rdfs:label "used software environment"@en , "a utilisé l'environnement logiciel"@fr ;
+    skos:definition "The resolved software environment actually used (ideally with an immutable digest)."@en .
+
+exato-wf:executedOnResource rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:ProcessRun ;
+    rdfs:label "executed on resource"@en , "exécuté sur une ressource"@fr ;
+    skos:definition "The concrete computational resource on which the run executed (e.g. a partition of a supercomputer). Prefer the specific subproperties ranOnSupercomputer, ranInPartition and ranOnNodeType (Part E.2)."@en .
+
+exato-wf:hasResourceMeasurement rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:ProcessRun ;
+    rdfs:range exato-wf:ResourceMeasurement ;
+    rdfs:label "has resource measurement"@en , "a une mesure de ressource"@fr .
+
+exato-wf:hasStatistic rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:ResourceMeasurement ;
+    rdfs:range exato-wf:MeasurementStatistic ;
+    rdfs:label "has statistic"@en , "a pour statistique"@fr .
+
+# ===== I.10 Data provenance =====
+
+exato-wf:consumes rdf:type owl:ObjectProperty ;
+    rdfs:subPropertyOf wfprov:usedInput , prov:used ;
+    owl:inverseOf exato-wf:wasUsedBy ;
+    rdfs:domain exato-wf:ProcessRun ;
+    rdfs:range exato-wf:DataArtifact ;
+    rdfs:label "consumes"@en , "consomme"@fr ;
+    skos:definition "The run used this artifact as input. To record the parameter it was bound to, also assert prov:qualifiedUsage with prov:hadRole pointing to the Parameter."@en .
+
+exato-wf:wasUsedBy rdf:type owl:ObjectProperty ;
+    rdfs:label "was used by"@en , "a été utilisé par"@fr .
+
+exato-wf:produces rdf:type owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:generated ;
+    owl:inverseOf exato-wf:wasGeneratedBy ;
+    rdfs:domain exato-wf:ProcessRun ;
+    rdfs:range exato-wf:DataArtifact ;
+    rdfs:label "produces"@en , "produit"@fr ;
+    skos:definition "The run generated this artifact."@en .
+
+exato-wf:wasGeneratedBy rdf:type owl:ObjectProperty ;
+    rdfs:subPropertyOf wfprov:wasOutputFrom , prov:wasGeneratedBy ;
+    rdfs:domain exato-wf:DataArtifact ;
+    rdfs:range exato-wf:ProcessRun ;
+    rdfs:label "was generated by"@en , "a été généré par"@fr .
+
+exato-wf:wasDerivedFrom rdf:type owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:wasDerivedFrom ;
+    rdfs:domain exato-wf:DataArtifact ;
+    rdfs:range exato-wf:DataArtifact ;
+    rdfs:label "was derived from"@en , "a été dérivé de"@fr .
+
+exato-wf:hasSecondaryArtifact rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:DataArtifact ;
+    rdfs:range exato-wf:DataArtifact ;
+    rdfs:label "has secondary artifact"@en , "a un artefact secondaire"@fr ;
+    skos:definition "A companion file staged with the primary artifact (e.g. a .bai index for a .bam)."@en .
+
+exato-wf:hasElement rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:ArtifactCollection ;
+    rdfs:range exato-wf:CollectionElement ;
+    rdfs:label "has element"@en , "a pour élément"@fr .
+
+exato-wf:hasElementArtifact rdf:type owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:CollectionElement ;
+    rdfs:range exato-wf:DataArtifact ;
+    rdfs:label "has element artifact"@en , "a pour artefact élément"@fr .
+
+exato-wf:hasProvenanceRecord rdf:type owl:ObjectProperty ;
+    rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( exato-wf:DataArtifact exato-wf:Workflow exato-wf:ProcessRun ) ] ;
+    rdfs:range exato-wf:DataProvenance ;
+    rdfs:label "has provenance record"@en , "a un enregistrement de provenance"@fr .
+
+exato-wf:hasFAIRCompliance rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:Workflow ;
+    rdfs:range exato-wf:FAIRCompliance ;
+    rdfs:label "has FAIR compliance"@en , "a une conformité FAIR"@fr .
+
+# ===== I.11 Infrastructure =====
+
+exato-wf:requiresResourceType rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:ExecutionEnvironment ;
+    rdfs:label "requires resource type"@en , "requiert un type de ressource"@fr ;
+    skos:definition "The type of computational resource an environment requires or offers (e.g. an hpc:HardwareModel)."@en .
+
+# ===== I.12 Scientific context =====
+
+exato-wf:hasScientificIntent rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:Workflow ;
+    rdfs:range exato-wf:ScientificIntent ;
+    rdfs:label "has scientific intent"@en , "a une intention scientifique"@fr .
+
+exato-wf:targetsScientificConcept rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:ScientificIntent ;
+    rdfs:label "targets scientific concept"@en , "cible un concept scientifique"@fr ;
+    skos:definition "A scientific concept, property, phenomenon or quantity of interest, preferably an IRI from a domain ontology (EMMO, CHAMEO, OSMO...)."@en ;
+    skos:example "A band-gap prediction workflow may target the EMMO concept for electronic band gap."@en .
+
+exato-wf:targetsMaterial rdf:type owl:ObjectProperty ;
+    rdfs:domain exato-wf:ScientificIntent ;
+    rdfs:label "targets material"@en , "cible un matériau"@fr ;
+    skos:definition "The material or material class under investigation, preferably an IRI from a domain ontology."@en .
+
+exato-wf:usesScientificMethod rdf:type owl:ObjectProperty ;
+    rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( exato-wf:Process exato-wf:WorkflowStep ) ] ;
+    rdfs:label "uses scientific method"@en , "utilise une méthode scientifique"@fr ;
+    skos:definition "A scientific or computational method employed (e.g. DFT, molecular dynamics), preferably an IRI from OSMO/EMMO."@en .
+
+# ===== I.13 Workflow characterisation =====
+
+exato-wf:hasProperty rdf:type owl:ObjectProperty ;
+    rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( exato-wf:Workflow exato-wf:WorkflowEngine ) ] ;
+    rdfs:range exato-wf:WorkflowProperty ;
+    rdfs:label "has property"@en , "a une propriété"@fr ;
+    skos:definition "Generic link to a WorkflowProperty value; the specific properties below are its subproperties."@en .
+
+exato-wf:hasAbstractionLevel rdf:type owl:ObjectProperty ; rdfs:subPropertyOf exato-wf:hasProperty ;
+    rdfs:range exato-wf:AbstractionLevel ; rdfs:label "has abstraction level"@en , "a un niveau d'abstraction"@fr .
+exato-wf:hasCompositionMethod rdf:type owl:ObjectProperty ; rdfs:subPropertyOf exato-wf:hasProperty ;
+    rdfs:range exato-wf:CompositionMethod ; rdfs:label "has composition method"@en , "a une méthode de composition"@fr .
+exato-wf:hasCoupling rdf:type owl:ObjectProperty ; rdfs:subPropertyOf exato-wf:hasProperty ;
+    rdfs:range exato-wf:Coupling ; rdfs:label "has coupling"@en , "a un couplage"@fr .
+exato-wf:hasDataManagementGranularity rdf:type owl:ObjectProperty ; rdfs:subPropertyOf exato-wf:hasProperty ;
+    rdfs:range exato-wf:DataManagementGranularity ; rdfs:label "has data management granularity"@en , "a une granularité de gestion des données"@fr .
+exato-wf:hasDataManagementStorage rdf:type owl:ObjectProperty ; rdfs:subPropertyOf exato-wf:hasProperty ;
+    rdfs:range exato-wf:DataManagementStorage ; rdfs:label "has data management storage"@en , "a un stockage de gestion des données"@fr .
+exato-wf:hasDataManagementTransport rdf:type owl:ObjectProperty ; rdfs:subPropertyOf exato-wf:hasProperty ;
+    rdfs:range exato-wf:DataManagementTransport ; rdfs:label "has data management transport"@en , "a un transport de gestion des données"@fr .
+exato-wf:hasDomainSpecificity rdf:type owl:ObjectProperty ; rdfs:subPropertyOf exato-wf:hasProperty ;
+    rdfs:range exato-wf:DomainSpecificity ; rdfs:label "has domain specificity"@en , "a une spécificité de domaine"@fr .
+exato-wf:hasExecutionControl rdf:type owl:ObjectProperty ; rdfs:subPropertyOf exato-wf:hasProperty ;
+    rdfs:range exato-wf:ExecutionControl ; rdfs:label "has execution control"@en , "a un contrôle d'exécution"@fr .
+exato-wf:hasFlowType rdf:type owl:ObjectProperty ; rdfs:subPropertyOf exato-wf:hasProperty ;
+    rdfs:range exato-wf:FlowType ; rdfs:label "has flow type"@en , "a un type de flux"@fr .
+exato-wf:hasGranularity rdf:type owl:ObjectProperty ; rdfs:subPropertyOf exato-wf:hasProperty ;
+    rdfs:range exato-wf:Granularity ; rdfs:label "has granularity"@en , "a une granularité"@fr .
+exato-wf:hasModularity rdf:type owl:ObjectProperty ; rdfs:subPropertyOf exato-wf:hasProperty ;
+    rdfs:range exato-wf:Modularity ; rdfs:label "has modularity"@en , "a une modularité"@fr .
+exato-wf:hasOrchestrationPlanning rdf:type owl:ObjectProperty ; rdfs:subPropertyOf exato-wf:hasProperty ;
+    rdfs:range exato-wf:OrchestrationPlanning ; rdfs:label "has orchestration planning"@en , "a une planification d'orchestration"@fr .
+
+
+###############################################################################
+###############################################################################
+##
+##   PART J — DATATYPE PROPERTIES
+##
+###############################################################################
+###############################################################################
+
+# ===== J.1 Generic =====
+
+exato-wf:localIdentifier rdf:type owl:DatatypeProperty ;
+    rdfs:range xsd:string ;
+    rdfs:label "local identifier"@en , "identifiant local"@fr ;
+    skos:definition "The identifier of an element as written in its source document (CWL 'id', Snakemake rule name, Nextflow process/channel name). Needed to regenerate a source document."@en .
+
+exato-wf:sequenceIndex rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "sequence index"@en , "indice de séquence"@fr ;
+    skos:definition "0-based order of an element among its siblings (command tokens, scatter dimensions, DataLinks into the same sink, collection elements). RDF triples are unordered, so every ordered element carries an explicit sequenceIndex."@en .
+
+exato-wf:description rdf:type owl:DatatypeProperty ;
+    rdfs:range xsd:string ;
+    rdfs:label "description"@en , "description"@fr ;
+    skos:definition "Generic free-text description (CWL 'doc'). dct:description may be used equivalently."@en .
+
+exato-wf:version rdf:type owl:DatatypeProperty ;
+    rdfs:range xsd:string ;
+    rdfs:label "version"@en , "version"@fr ;
+    skos:definition "Generic version identifier."@en .
+
+# ===== J.2 Workflow / process / step metadata =====
+
+exato-wf:workflowName rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:Workflow ; rdfs:range xsd:string ;
+    rdfs:label "workflow name"@en , "nom du flux de travail"@fr .
+
+exato-wf:workflowVersion rdf:type owl:DatatypeProperty ;
+    rdfs:subPropertyOf exato-wf:version ;
+    rdfs:domain exato-wf:Workflow ; rdfs:range xsd:string ;
+    rdfs:label "workflow version"@en , "version du flux de travail"@fr .
+
+exato-wf:workflowDescription rdf:type owl:DatatypeProperty ;
+    rdfs:subPropertyOf exato-wf:description ;
+    rdfs:domain exato-wf:Workflow ; rdfs:range xsd:string ;
+    rdfs:label "workflow description"@en , "description du flux de travail"@fr .
+
+exato-wf:domainLabel rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:Workflow ; rdfs:range xsd:string ;
+    rdfs:label "domain label"@en , "étiquette de domaine"@fr ;
+    skos:definition "Application domain(s), e.g. 'materials science', 'genomics'."@en .
+
+exato-wf:languageVersion rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:Process ; rdfs:range xsd:string ;
+    rdfs:label "language version"@en , "version du langage"@fr ;
+    skos:definition "Version of the workflow language used by the source document (e.g. CWL 'v1.2', Nextflow DSL '2')."@en .
+
+exato-wf:sourceDocument rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:Process ; rdfs:range xsd:anyURI ;
+    rdfs:label "source document"@en , "document source"@fr ;
+    skos:definition "URI of the original document (file, Git URL with commit, WorkflowHub entry) this Process was extracted from."@en .
+
+exato-wf:createdOn rdf:type owl:DatatypeProperty ;
+    rdfs:subPropertyOf pav:createdOn ;
+    rdfs:domain exato-wf:Process ; rdfs:range xsd:dateTime ;
+    rdfs:label "created on"@en , "créé le"@fr .
+
+exato-wf:stepName rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:WorkflowStep ; rdfs:range xsd:string ;
+    rdfs:label "step name"@en , "nom de l'étape"@fr ;
+    skos:definition "Human-readable name. The source identifier goes in exato-wf:localIdentifier."@en .
+
+exato-wf:stepDescription rdf:type owl:DatatypeProperty ;
+    rdfs:subPropertyOf exato-wf:description ;
+    rdfs:domain exato-wf:WorkflowStep ; rdfs:range xsd:string ;
+    rdfs:label "step description"@en , "description de l'étape"@fr .
+
+# ===== J.3 Parameters and types =====
+
+exato-wf:parameterName rdf:type owl:DatatypeProperty ;
+    rdfs:subPropertyOf exato-wf:localIdentifier ;
+    rdfs:domain exato-wf:Parameter ; rdfs:range xsd:string ;
+    rdfs:label "parameter name"@en , "nom du paramètre"@fr ;
+    skos:definition "Identifier of the parameter in its source document."@en .
+
+exato-wf:defaultValue rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:Parameter ; rdfs:range xsd:string ;
+    rdfs:label "default value"@en , "valeur par défaut"@fr ;
+    skos:definition "Default value used when none is supplied, JSON-encoded for non-scalars (e.g. a File default as {\"class\":\"File\",\"location\":\"...\"}). Interpret according to hasDataType."@en .
+
+exato-wf:loadContents rdf:type owl:DatatypeProperty ;
+    rdfs:domain [ rdf:type owl:Class ; owl:unionOf ( exato-wf:Parameter exato-wf:OutputCollection ) ] ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "load contents"@en , "charger le contenu"@fr ;
+    skos:definition "Whether the first bytes (64 KiB in CWL) of the file are loaded so expressions can read them."@en .
+
+exato-wf:enumSymbol rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:EnumType ; rdfs:range xsd:string ;
+    rdfs:label "enum symbol"@en , "symbole d'énumération"@fr .
+
+exato-wf:secondaryFilePattern rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:SecondaryFileSpec ; rdfs:range xsd:string ;
+    rdfs:label "secondary file pattern"@en , "motif de fichier secondaire"@fr .
+
+exato-wf:secondaryFileRequired rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:SecondaryFileSpec ; rdfs:range xsd:boolean ;
+    rdfs:label "secondary file required"@en , "fichier secondaire requis"@fr .
+
+# ===== J.4 Expressions =====
+
+exato-wf:expressionText rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:Expression ; rdfs:range xsd:string ;
+    rdfs:label "expression text"@en , "texte de l'expression"@fr ;
+    skos:definition "The verbatim source code of the expression, including its delimiters (e.g. '$(inputs.skip == false)')."@en .
+
+# ===== J.5 Command line =====
+
+exato-wf:tokenValue rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:CommandToken ; rdfs:range xsd:string ;
+    rdfs:label "token value"@en , "valeur du jeton"@fr .
+
+exato-wf:position rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:CommandLineBinding ; rdfs:range xsd:integer ;
+    rdfs:label "position"@en , "position"@fr ;
+    skos:definition "Sort key of the binding on the command line (lower = earlier; default 0)."@en .
+
+exato-wf:prefix rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:CommandLineBinding ; rdfs:range xsd:string ;
+    rdfs:label "prefix"@en , "préfixe"@fr ;
+    skos:definition "Flag prepended to the value (e.g. '--input', '-o')."@en .
+
+exato-wf:separate rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:CommandLineBinding ; rdfs:range xsd:boolean ;
+    rdfs:label "separate"@en , "séparé"@fr ;
+    skos:definition "If true (default) prefix and value are separate tokens; if false they are concatenated ('--input=file.txt')."@en .
+
+exato-wf:itemSeparator rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:CommandLineBinding ; rdfs:range xsd:string ;
+    rdfs:label "item separator"@en , "séparateur d'éléments"@fr ;
+    skos:definition "Joins array values into one token (e.g. ',')."@en .
+
+exato-wf:shellQuote rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:CommandLineBinding ; rdfs:range xsd:boolean ;
+    rdfs:label "shell quote"@en , "guillemets shell"@fr ;
+    skos:definition "Whether the value is quoted when the command is interpreted by a shell (default true)."@en .
+
+exato-wf:literalValue rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:CommandLineBinding ; rdfs:range xsd:string ;
+    rdfs:label "literal value"@en , "valeur littérale"@fr ;
+    skos:definition "Fixed value of an argument binding. It may contain an expression of the source language (e.g. CWL '$(inputs.x)'), interpreted with the Process's exato-wf:defaultExpressionLanguage."@en .
+
+exato-wf:globPattern rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:OutputCollection ; rdfs:range xsd:string ;
+    rdfs:label "glob pattern"@en , "motif glob"@fr ;
+    skos:definition "Pattern (possibly templated) matched against the working directory after execution. One triple per pattern."@en .
+
+exato-wf:stdinSource rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:CommandLineTool ; rdfs:range xsd:string ;
+    rdfs:label "stdin source"@en , "source de l'entrée standard"@fr ;
+    skos:definition "Path (possibly templated) of the file fed to standard input."@en .
+
+exato-wf:stdoutFile rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:CommandLineTool ; rdfs:range xsd:string ;
+    rdfs:label "stdout file"@en , "fichier de sortie standard"@fr .
+
+exato-wf:stderrFile rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:CommandLineTool ; rdfs:range xsd:string ;
+    rdfs:label "stderr file"@en , "fichier d'erreur standard"@fr .
+
+exato-wf:successExitCode rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:CommandLineTool ; rdfs:range xsd:integer ;
+    rdfs:label "success exit code"@en , "code de sortie de succès"@fr ;
+    skos:definition "Exit code(s) meaning success (default 0). One triple per code."@en .
+
+exato-wf:temporaryFailExitCode rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:CommandLineTool ; rdfs:range xsd:integer ;
+    rdfs:label "temporary failure exit code"@en , "code de sortie d'échec temporaire"@fr .
+
+exato-wf:permanentFailExitCode rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:CommandLineTool ; rdfs:range xsd:integer ;
+    rdfs:label "permanent failure exit code"@en , "code de sortie d'échec permanent"@fr .
+
+# ===== J.6 Requirements =====
+
+exato-wf:minValue rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:ResourceQuantity ; rdfs:range xsd:decimal ;
+    rdfs:label "minimum value"@en , "valeur minimale"@fr ;
+    skos:definition "Minimum requested amount, in the canonical unit of the ResourceKind."@en .
+
+exato-wf:maxValue rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:ResourceQuantity ; rdfs:range xsd:decimal ;
+    rdfs:label "maximum value"@en , "valeur maximale"@fr ;
+    skos:definition "Maximum requested amount, in the canonical unit of the ResourceKind."@en .
+
+exato-wf:containerImage rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:Container ; rdfs:range xsd:string ;
+    rdfs:label "container image"@en , "image de conteneur"@fr ;
+    skos:definition "Image reference (e.g. 'quay.io/biocontainers/samtools:1.19--h50ea8bc_0', 'docker://...', a .sif path)."@en .
+
+exato-wf:containerTag rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:Container ; rdfs:range xsd:string ;
+    rdfs:label "container tag"@en , "étiquette du conteneur"@fr .
+
+exato-wf:containerDigest rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:Container ; rdfs:range xsd:string ;
+    rdfs:label "container digest"@en , "empreinte du conteneur"@fr ;
+    skos:definition "Immutable content digest (e.g. 'sha256:...'). Tags can move; digests cannot. Needed for reproducibility."@en .
+
+exato-wf:containerBuildRecipe rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:Container ; rdfs:range xsd:string ;
+    rdfs:label "container build recipe"@en , "recette de construction du conteneur"@fr ;
+    skos:definition "Inline Dockerfile / Apptainer definition content, or a URI to it."@en .
+
+exato-wf:environmentFile rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:CondaEnvironment ; rdfs:range xsd:string ;
+    rdfs:label "environment file"@en , "fichier d'environnement"@fr ;
+    skos:definition "Path or URI of the environment file (e.g. environment.yml, lock file)."@en .
+
+exato-wf:environmentHash rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:SoftwareEnvironment ; rdfs:range xsd:string ;
+    rdfs:label "environment hash"@en , "empreinte de l'environnement"@fr .
+
+exato-wf:moduleName rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:EnvironmentModules ; rdfs:range xsd:string ;
+    rdfs:label "module name"@en , "nom du module"@fr ;
+    skos:definition "A module to load, with version (e.g. 'gcc/12.2.0'). One triple per module."@en .
+
+exato-wf:packageName rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:SoftwarePackage ; rdfs:range xsd:string ;
+    rdfs:label "package name"@en , "nom du paquet"@fr .
+
+exato-wf:packageVersion rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:SoftwarePackage ; rdfs:range xsd:string ;
+    rdfs:label "package version"@en , "version du paquet"@fr ;
+    skos:definition "An acceptable version. One triple per acceptable version."@en .
+
+exato-wf:packageIdentifier rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:SoftwarePackage ; rdfs:range xsd:anyURI ;
+    rdfs:label "package identifier"@en , "identifiant du paquet"@fr ;
+    skos:definition "URI identifying the package (bio.tools, Bioconda, Spack, RRID...). Maps to CWL SoftwarePackage 'specs'."@en .
+
+exato-wf:envVarName rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:EnvironmentVariable ; rdfs:range xsd:string ;
+    rdfs:label "variable name"@en , "nom de la variable"@fr .
+
+exato-wf:envVarValue rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:EnvironmentVariable ; rdfs:range xsd:string ;
+    rdfs:label "variable value"@en , "valeur de la variable"@fr .
+
+exato-wf:entryName rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:StagedEntry ; rdfs:range xsd:string ;
+    rdfs:label "entry name"@en , "nom de l'entrée"@fr .
+
+exato-wf:entryContent rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:StagedEntry ; rdfs:range xsd:string ;
+    rdfs:label "entry content"@en , "contenu de l'entrée"@fr ;
+    skos:definition "Literal (possibly templated) content of a file created in the work directory."@en .
+
+exato-wf:entryWritable rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:StagedEntry ; rdfs:range xsd:boolean ;
+    rdfs:label "entry writable"@en , "entrée modifiable"@fr .
+
+exato-wf:networkAccessAllowed rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:NetworkAccessRequirement ; rdfs:range xsd:boolean ;
+    rdfs:label "network access allowed"@en , "accès réseau autorisé"@fr .
+
+exato-wf:reuseEnabled rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:CachingPolicy ; rdfs:range xsd:boolean ;
+    rdfs:label "reuse enabled"@en , "réutilisation activée"@fr .
+
+# ===== J.7 Agents =====
+
+exato-wf:toolName rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:SoftwareTool ; rdfs:range xsd:string ;
+    rdfs:label "tool name"@en , "nom de l'outil"@fr .
+
+exato-wf:toolVersion rdf:type owl:DatatypeProperty ;
+    rdfs:subPropertyOf exato-wf:version ;
+    rdfs:domain exato-wf:SoftwareTool ; rdfs:range xsd:string ;
+    rdfs:label "tool version"@en , "version de l'outil"@fr .
+
+exato-wf:engineName rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:WorkflowEngine ; rdfs:range xsd:string ;
+    rdfs:label "engine name"@en , "nom du moteur"@fr ;
+    skos:definition "Name of the engine implementation (e.g. 'cwltool', 'Toil', 'Nextflow'). The language is given by exato-wf:supportsLanguage."@en .
+
+exato-wf:engineVersion rdf:type owl:DatatypeProperty ;
+    rdfs:subPropertyOf exato-wf:version ;
+    rdfs:domain exato-wf:WorkflowEngine ; rdfs:range xsd:string ;
+    rdfs:label "engine version"@en , "version du moteur"@fr .
+
+exato-wf:engineDescription rdf:type owl:DatatypeProperty ;
+    rdfs:subPropertyOf exato-wf:description ;
+    rdfs:domain exato-wf:WorkflowEngine ; rdfs:range xsd:string ;
+    rdfs:label "engine description"@en , "description du moteur"@fr .
+
+# ===== J.8 Runs =====
+# Timing: use prov:startedAtTime and prov:endedAtTime directly on ProcessRun.
+#
+# To be checked: the new Exa-AToW Job ontology (in preparation Dec 2026).
+#
+
+exato-wf:submittedAtTime rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:ProcessRun ; rdfs:range xsd:dateTime ;
+    rdfs:label "submitted at time"@en , "soumis à"@fr ;
+    skos:definition "When the run was submitted (queue time on HPC = startedAtTime - submittedAtTime)."@en .
+
+exato-wf:exitCode rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:ProcessRun ; rdfs:range xsd:integer ;
+    rdfs:label "exit code"@en , "code de sortie"@fr .
+
+exato-wf:schedulerJobId rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:ProcessRun ; rdfs:range xsd:string ;
+    rdfs:label "scheduler job id"@en , "identifiant de job de l'ordonnanceur"@fr ;
+    skos:definition "Identifier assigned by the batch scheduler (e.g. Slurm job id), for cross-referencing accounting data."@en .
+
+exato-wf:scatterIndex rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:Job ; rdfs:range xsd:string ;
+    rdfs:label "scatter index"@en , "indice de scatter"@fr ;
+    skos:definition "Index of the job in the parallelism space, comma-separated for several dimensions (e.g. '3' or '1,4')."@en .
+
+exato-wf:attemptNumber rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:Job ; rdfs:range xsd:positiveInteger ;
+    rdfs:label "attempt number"@en , "numéro de tentative"@fr .
+
+exato-wf:renderedCommandLine rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:Job ; rdfs:range xsd:string ;
+    rdfs:label "rendered command line"@en , "ligne de commande rendue"@fr ;
+    skos:definition "The exact command line executed, after all bindings and expressions were evaluated."@en .
+
+exato-wf:measuredValue rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:ResourceMeasurement ; rdfs:range xsd:decimal ;
+    rdfs:label "measured value"@en , "valeur mesurée"@fr ;
+    skos:definition "Measured amount in the canonical unit of the ResourceKind."@en .
+
+# ===== J.9 Execution environment =====
+
+exato-wf:environmentName rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:ExecutionEnvironment ; rdfs:range xsd:string ;
+    rdfs:label "environment name"@en , "nom de l'environnement"@fr .
+
+exato-wf:environmentVersion rdf:type owl:DatatypeProperty ;
+    rdfs:subPropertyOf exato-wf:version ;
+    rdfs:domain exato-wf:ExecutionEnvironment ; rdfs:range xsd:string ;
+    rdfs:label "environment version"@en , "version de l'environnement"@fr .
+
+exato-wf:environmentDescription rdf:type owl:DatatypeProperty ;
+    rdfs:subPropertyOf exato-wf:description ;
+    rdfs:domain exato-wf:ExecutionEnvironment ; rdfs:range xsd:string ;
+    rdfs:label "environment description"@en , "description de l'environnement"@fr .
+
+# ===== J.10 Data artifacts =====
+
+exato-wf:fileName rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:DataArtifact ; rdfs:range xsd:string ;
+    rdfs:label "file name"@en , "nom du fichier"@fr ;
+    skos:definition "Base name without directory (CWL 'basename')."@en .
+
+exato-wf:filePath rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:DataArtifact ; rdfs:range xsd:string ;
+    rdfs:label "file path"@en , "chemin du fichier"@fr ;
+    skos:definition "Local file-system path at the time of the run (CWL 'path'). Not portable; prefer accessURL for durable references."@en .
+
+exato-wf:accessURL rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:DataArtifact ; rdfs:range xsd:anyURI ;
+    rdfs:label "access URL"@en , "URL d'accès"@fr ;
+    skos:definition "Resolvable URI of the artifact (CWL 'location')."@en .
+
+exato-wf:fileSize rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:DataArtifact ; rdfs:range xsd:long ;
+    rdfs:label "file size"@en , "taille du fichier"@fr ;
+    skos:definition "Size in bytes."@en .
+
+exato-wf:checksum rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:DataArtifact ; rdfs:range xsd:string ;
+    rdfs:label "checksum"@en , "somme de contrôle"@fr ;
+    skos:definition "Checksum prefixed by its algorithm (e.g. 'sha1$3f78...', 'sha256$...')."@en .
+
+exato-wf:creationDate rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:DataArtifact ; rdfs:range xsd:dateTime ;
+    rdfs:label "creation date"@en , "date de création"@fr ;
+    rdfs:comment "For generated artifacts, prov:generatedAtTime is the PROV equivalent."@en .
+
+exato-wf:lastModified rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:DataArtifact ; rdfs:range xsd:dateTime ;
+    rdfs:label "last modified"@en , "dernière modification"@fr .
+
+exato-wf:license rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:DataArtifact ; rdfs:range xsd:string ;
+    rdfs:label "license"@en , "licence"@fr ;
+    rdfs:comment "Prefer an SPDX identifier or license URI."@en .
+
+exato-wf:doi rdf:type owl:DatatypeProperty ;
+    rdfs:domain exato-wf:DataArtifact ; rdfs:range xsd:string ;
+    rdfs:label "DOI"@en , "DOI"@fr .
+
+exato-wf:artifactValue rdf:type owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain exato-wf:ValueArtifact ;
+    rdfs:label "artifact value"@en , "valeur de l'artefact"@fr ;
+    skos:definition "The value itself, as a typed literal (xsd:int, xsd:string...) or a JSON-encoded string for records."@en .
+
+
+###############################################################################
+###############################################################################
+##
+##   PART K — DISJOINTNESS (enforces the plan / run / data separation)
+##
+###############################################################################
+###############################################################################
+
+[] rdf:type owl:AllDisjointClasses ;
+   owl:members ( exato-wf:Process exato-wf:ProcessRun exato-wf:DataArtifact
+                 exato-wf:Parameter exato-wf:DataLink exato-wf:Expression
+                 exato-wf:ExecutionRequirement ) .
+
+[] rdf:type owl:AllDisjointClasses ;
+   owl:members ( exato-wf:WorkflowStep exato-wf:ProcessRun exato-wf:DataArtifact
+                 exato-wf:Parameter exato-wf:DataLink exato-wf:Expression
+                 exato-wf:ExecutionRequirement ) .
+
+[] rdf:type owl:AllDisjointClasses ;
+   owl:members ( exato-wf:WorkflowRun exato-wf:StepRun exato-wf:Job ) .
+
+[] rdf:type owl:AllDisjointClasses ;
+   owl:members ( exato-wf:Workflow exato-wf:Tool exato-wf:AbstractOperation ) .
+
+exato-wf:InputParameter owl:disjointWith exato-wf:OutputParameter .
+
+
+###############################################################################
+###############################################################################
+##
+##   PART L — Check  old terms with current 0.2.0 version
+##
+###############################################################################
+###############################################################################
+
+exato-wf:Execution rdf:type owl:Class ;
+    owl:equivalentClass exato-wf:ProcessRun ;
+    owl:deprecated "true"^^xsd:boolean ;
+    rdfs:label "Execution (deprecated)"@en , "Exécution (obsolète)"@fr ;
+    rdfs:comment "Deprecated in 0.2.0: use exato-wf:ProcessRun (or WorkflowRun / StepRun / Job)."@en .
+
+exato-wf:hasExecution rdf:type owl:ObjectProperty ;
+    owl:equivalentProperty exato-wf:hasRun ;
+    owl:deprecated "true"^^xsd:boolean ;
+    rdfs:label "has execution (deprecated)"@en ;
+    rdfs:comment "Deprecated in 0.2.0: use exato-wf:hasRun."@en .
+
+exato-wf:isExecutionOf rdf:type owl:ObjectProperty ;
+    owl:equivalentProperty exato-wf:isRunOf ;
+    owl:deprecated "true"^^xsd:boolean ;
+    rdfs:label "is execution of (deprecated)"@en ;
+    rdfs:comment "Deprecated in 0.2.0: use exato-wf:isRunOf."@en .
+
+exato-wf:usedInStep rdf:type owl:ObjectProperty ;
+    owl:equivalentProperty exato-wf:wasUsedBy ;
+    owl:deprecated "true"^^xsd:boolean ;
+    rdfs:label "used in step (deprecated)"@en ;
+    rdfs:comment "Deprecated in 0.2.0: artifacts are used by runs, not steps. Use exato-wf:wasUsedBy."@en .
+
+exato-wf:parameterType rdf:type owl:DatatypeProperty ;
+    owl:deprecated "true"^^xsd:boolean ;
+    rdfs:domain exato-wf:Parameter ; rdfs:range xsd:string ;
+    rdfs:label "parameter type (deprecated)"@en ;
+    rdfs:comment "Deprecated in 0.2.0: use exato-wf:hasDataType (object property to the DataType system)."@en .
+
+exato-wf:parameterFormat rdf:type owl:DatatypeProperty ;
+    owl:deprecated "true"^^xsd:boolean ;
+    rdfs:domain exato-wf:Parameter ; rdfs:range xsd:string ;
+    rdfs:label "parameter format (deprecated)"@en ;
+    rdfs:comment "Deprecated in 0.2.0: use exato-wf:hasFormat with a format IRI (e.g. EDAM)."@en .
+
+exato-wf:fileFormat rdf:type owl:DatatypeProperty ;
+    owl:deprecated "true"^^xsd:boolean ;
+    rdfs:domain exato-wf:DataArtifact ; rdfs:range xsd:string ;
+    rdfs:label "file format (deprecated)"@en ;
+    rdfs:comment "Deprecated in 0.2.0: use exato-wf:hasFormat with a format IRI (e.g. EDAM)."@en .
+
+exato-wf:commandLine rdf:type owl:DatatypeProperty ;
+    owl:deprecated "true"^^xsd:boolean ;
+    rdfs:range xsd:string ;
+    rdfs:label "command line (deprecated)"@en ;
+    rdfs:comment "Deprecated in 0.2.0: a flat string cannot be translated. Describe the command with CommandToken / CommandLineBinding on the Tool, and record the executed command with exato-wf:renderedCommandLine on the Job."@en .
